@@ -20,6 +20,7 @@ services. Local and remote runtime configurations are ignored by Git.
 | `identity.path` | Persistent libp2p identity key file |
 | `network.listen_addrs` | Local bind addresses for libp2p transports |
 | `network.request_timeout_ms` | Request/response timeout |
+| `network.enable_mdns` | Enable local peer address discovery through mDNS |
 | `discovery.bootstrap` | Bootstrap seed gateway multiaddrs, including `/p2p/<id>` |
 | `connectivity.relay` | Relay service multiaddrs, including `/p2p/<id>` |
 | `connectivity.reserve_relay` | Request a relay circuit reservation |

@@ -10,6 +10,7 @@ pub(crate) fn build(
     sync_protocol: StreamProtocol,
     request_timeout: Duration,
     enable_dcutr: bool,
+    enable_mdns: bool,
 ) -> Result<Swarm<Behaviour>, NetworkError> {
     let mut swarm = libp2p::SwarmBuilder::with_existing_identity(identity)
         .with_tokio()
@@ -30,6 +31,7 @@ pub(crate) fn build(
                 sync_protocol,
                 request_timeout,
                 enable_dcutr,
+                enable_mdns,
                 relay_client,
             )
         })

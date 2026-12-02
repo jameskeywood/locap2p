@@ -138,8 +138,10 @@ impl AntiEntropyGossip {
 
     fn handle_network_event(&mut self, event: NetworkEvent) {
         match event {
-            NetworkEvent::SeedPeers(peers) => {
-                self.candidates.extend(peers);
+            NetworkEvent::CandidatePeer(peer) => {
+                if !self.membership.is_active(&peer) {
+                    self.candidates.insert(peer);
+                }
             }
             NetworkEvent::Request {
                 peer,
@@ -344,6 +346,7 @@ mod tests {
             network: NetworkConfig {
                 listen_addrs: Vec::new(),
                 request_timeout_ms: 1_000,
+                enable_mdns: false,
             },
             discovery: DiscoveryConfig {
                 bootstrap: Vec::new(),
@@ -409,6 +412,16 @@ mod tests {
 
         assert_eq!(gossip.merge_events(vec![first, second]), 0);
         assert_eq!(gossip.pending.len(), 2);
+    }
+
+    #[tokio::test]
+    async fn candidate_peer_is_added() {
+        let mut gossip = gossip();
+        let peer = NodeId::from("peer");
+
+        gossip.handle_network_event(NetworkEvent::CandidatePeer(peer.clone()));
+
+        assert!(gossip.candidates.contains(&peer));
     }
 
     #[test]

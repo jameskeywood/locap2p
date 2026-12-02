@@ -36,7 +36,10 @@ public record FrameworkConfig(
     public record Identity(String path) {
     }
 
-    public record Network(List<String> listenAddrs, long requestTimeoutMs) {
+    public record Network(
+            List<String> listenAddrs,
+            long requestTimeoutMs,
+            boolean enableMdns) {
     }
 
     public record Discovery(List<String> bootstrap) {

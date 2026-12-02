@@ -5,7 +5,7 @@ use std::{
 };
 
 use futures::StreamExt;
-use libp2p::{Multiaddr, PeerId, Swarm, identify, swarm::SwarmEvent};
+use libp2p::{Multiaddr, PeerId, Swarm, identify, mdns, swarm::SwarmEvent};
 use locap2p_config::FrameworkConfig;
 use locap2p_connectivity::{Connectivity, RelayEndpoint};
 use locap2p_core::NodeId;
@@ -61,6 +61,7 @@ impl Network {
             sync_protocol,
             Duration::from_millis(config.network.request_timeout_ms),
             config.connectivity.enable_dcutr,
+            config.network.enable_mdns,
         )?;
 
         for endpoint in &bootstrap {
@@ -226,7 +227,29 @@ impl Network {
                 );
                 self.connectivity.on_observed_addr(info.observed_addr);
             }
+            SwarmEvent::Behaviour(BehaviourEvent::Mdns(mdns::Event::Discovered(peers))) => {
+                let mut candidates = BTreeSet::new();
+
+                for (peer_id, address) in peers {
+                    info!(%peer_id, %address, "mDNS peer discovered");
+                    self.swarm.add_peer_address(peer_id, address);
+                    candidates.insert(node_id(peer_id));
+                }
+
+                self.queue_candidates(candidates);
+            }
+            SwarmEvent::Behaviour(BehaviourEvent::Mdns(mdns::Event::Expired(peers))) => {
+                for (peer_id, address) in peers {
+                    info!(%peer_id, %address, "mDNS peer address expired");
+                }
+            }
             event => self.handler.handle(event),
+        }
+    }
+
+    fn queue_candidates(&mut self, peers: impl IntoIterator<Item = NodeId>) {
+        for peer in peers {
+            self.handler.push_event(NetworkEvent::CandidatePeer(peer));
         }
     }
 
@@ -260,10 +283,7 @@ impl Network {
             peers.insert(node_id(peer_id));
         }
 
-        if !peers.is_empty() {
-            self.handler
-                .push_event(NetworkEvent::SeedPeers(peers.into_iter().collect()));
-        }
+        self.queue_candidates(peers);
     }
 }
 
@@ -293,6 +313,7 @@ mod tests {
             network: NetworkConfig {
                 listen_addrs: Vec::new(),
                 request_timeout_ms: 1_000,
+                enable_mdns: false,
             },
             discovery: DiscoveryConfig {
                 bootstrap: Vec::new(),
