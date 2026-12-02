@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 
@@ -21,8 +20,7 @@ public record FrameworkConfig(
         Gossip gossip) {
 
     private static final ObjectMapper MAPPER = new ObjectMapper()
-            .setPropertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)
-            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+            .setPropertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE);
 
     public static FrameworkConfig load(Path path) throws IOException {
         return MAPPER.readValue(path.toFile(), FrameworkConfig.class);
@@ -56,6 +54,7 @@ public record FrameworkConfig(
             int fanout,
             int maxEventsPerResponse,
             long membershipTtlMs,
-            long expiryGraceMs) {
+            long expiryGraceMs,
+            Long eventLifetimeMs) {
     }
 }
