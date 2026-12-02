@@ -22,10 +22,6 @@ impl EventSet {
         self.events.contains_key(id)
     }
 
-    pub fn len(&self) -> usize {
-        self.events.len()
-    }
-
     /// Inserts every event that is not already present and returns the newly
     /// inserted events.
     pub fn merge(&mut self, events: Vec<Event>) -> Vec<Event> {

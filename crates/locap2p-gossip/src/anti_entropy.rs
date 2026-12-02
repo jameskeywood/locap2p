@@ -87,28 +87,6 @@ impl AntiEntropyGossip {
         }
         let peers = self.selector.select(&targets, self.config.fanout);
 
-        match message {
-            SyncMessage::Pull { have, members } => debug!(
-                bytes = data.len(),
-                have = have.len(),
-                members = members.len(),
-                peers = peers.len(),
-                "sending sync pull"
-            ),
-            SyncMessage::Push { events, members } => debug!(
-                bytes = data.len(),
-                events = events.len(),
-                members = members.len(),
-                peers = peers.len(),
-                "sending sync push"
-            ),
-            _ => debug!(
-                bytes = data.len(),
-                peers = peers.len(),
-                "sending sync message"
-            ),
-        }
-
         for peer in peers {
             if let Err(error) = self.network.request(&peer, data.clone()) {
                 warn!(%peer, %error, "failed to send sync message");
@@ -146,16 +124,9 @@ impl AntiEntropyGossip {
 
     fn expire_events(&mut self) {
         if let Some(lifetime_ms) = self.config.event_lifetime_ms {
-            let before = self.store.len();
             self.store.prune_expired(
                 now_ms().saturating_mul(1_000_000),
                 lifetime_ms.saturating_mul(1_000_000),
-            );
-            debug!(
-                before,
-                after = self.store.len(),
-                lifetime_ms,
-                "pruned expired events"
             );
         }
     }
@@ -229,15 +200,10 @@ impl AntiEntropyGossip {
             Vec::new()
         };
 
-        let members = self.membership.records();
-        debug!(
-            events = events.len(),
-            members = members.len(),
-            include_events,
-            "answering pull"
-        );
-
-        SyncMessage::PullResponse { events, members }
+        SyncMessage::PullResponse {
+            events,
+            members: self.membership.records(),
+        }
     }
 
     fn merge_members(&mut self, members: Vec<PeerRecord>) {
@@ -382,11 +348,23 @@ mod tests {
             discovery: DiscoveryConfig {
                 bootstrap: Vec::new(),
             },
-            connectivity: ConnectivityConfig::default(),
-            gossip: GossipConfig::default(),
+            connectivity: ConnectivityConfig {
+                relay: Vec::new(),
+                reserve_relay: false,
+                prefer_direct: true,
+                enable_dcutr: false,
+            },
+            gossip: GossipConfig {
+                sync_interval_ms: 2_000,
+                fanout: 3,
+                max_events_per_response: 256,
+                membership_ttl_ms: 10_000,
+                expiry_grace_ms: 5_000,
+                event_lifetime_ms: None,
+            },
         };
         let network = Network::start(&config).unwrap();
-        AntiEntropyGossip::start(network, GossipConfig::default()).unwrap()
+        AntiEntropyGossip::start(network, config.gossip.clone()).unwrap()
     }
 
     fn event(seq: u64) -> Event {
