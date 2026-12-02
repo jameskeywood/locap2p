@@ -184,6 +184,8 @@ impl AntiEntropyGossip {
     }
 
     fn handle_request(&mut self, peer: NodeId, request_id: RequestId, data: &[u8]) {
+        self.expire_events();
+
         let message = match codec::decode(data) {
             Ok(message) => message,
             Err(error) => {
