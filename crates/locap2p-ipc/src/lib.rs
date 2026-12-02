@@ -116,7 +116,8 @@ mod tests {
             "identity": { "path": "state/demo/node.key" },
             "network": {
                 "listen_addrs": ["/ip4/127.0.0.1/tcp/0"],
-                "request_timeout_ms": 1000
+                "request_timeout_ms": 1000,
+                "enable_mdns": true
             },
             "discovery": {
                 "bootstrap": ["/ip4/127.0.0.1/tcp/4002/p2p/12D3KooWTest"]
