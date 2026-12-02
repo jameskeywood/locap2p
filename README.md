@@ -144,6 +144,7 @@ https://jameskeywood.atlassian.net/jira/software/projects/LOC/summary
 	- DCUtR: https://libp2p.io/docs/dcutr/
 - Rust libp2p: https://github.com/libp2p/rust-libp2p
 - Listen vs. Advertised addresses: https://www.linkedin.com/pulse/listen-addresses-advertised-exploring-benefits-use-cases-amr-amin/
+- NAT Hairpinning: https://oneuptime.com/blog/post/2026-03-20-nat-hairpinning-loopback/view
 
 ### IPC
 - Overview: https://en.wikipedia.org/wiki/Inter-process_communication
