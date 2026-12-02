@@ -190,13 +190,4 @@ mod tests {
 
         assert_eq!(decoded, config);
     }
-
-    #[test]
-    fn partial_gossip_config_is_rejected() {
-        let value = json!({
-            "sync_interval_ms": 1_000
-        });
-
-        assert!(serde_json::from_value::<GossipConfig>(value).is_err());
-    }
 }

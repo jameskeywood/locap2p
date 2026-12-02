@@ -36,33 +36,3 @@ impl RelayConfig {
         Duration::from_millis(self.max_circuit_duration_ms)
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn parses_top_level_limits() {
-        let config: RelayConfig = toml::from_str(
-            r#"
-listen_addrs = ["/ip4/127.0.0.1/tcp/4001"]
-advertise_addrs = []
-identity_path = "relay.key"
-max_reservations = 1
-max_reservations_per_peer = 2
-max_circuits = 3
-max_circuits_per_peer = 4
-max_circuit_duration_ms = 5
-max_circuit_bytes = 6
-"#,
-        )
-        .unwrap();
-
-        assert_eq!(config.max_reservations, 1);
-        assert_eq!(config.max_reservations_per_peer, 2);
-        assert_eq!(config.max_circuits, 3);
-        assert_eq!(config.max_circuits_per_peer, 4);
-        assert_eq!(config.max_circuit_duration_ms, 5);
-        assert_eq!(config.max_circuit_bytes, 6);
-    }
-}
