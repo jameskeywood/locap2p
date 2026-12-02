@@ -87,6 +87,28 @@ impl AntiEntropyGossip {
         }
         let peers = self.selector.select(&targets, self.config.fanout);
 
+        match message {
+            SyncMessage::Pull { have, members } => debug!(
+                bytes = data.len(),
+                have = have.len(),
+                members = members.len(),
+                peers = peers.len(),
+                "sending sync pull"
+            ),
+            SyncMessage::Push { events, members } => debug!(
+                bytes = data.len(),
+                events = events.len(),
+                members = members.len(),
+                peers = peers.len(),
+                "sending sync push"
+            ),
+            _ => debug!(
+                bytes = data.len(),
+                peers = peers.len(),
+                "sending sync message"
+            ),
+        }
+
         for peer in peers {
             if let Err(error) = self.network.request(&peer, data.clone()) {
                 warn!(%peer, %error, "failed to send sync message");
@@ -124,9 +146,16 @@ impl AntiEntropyGossip {
 
     fn expire_events(&mut self) {
         if let Some(lifetime_ms) = self.config.event_lifetime_ms {
+            let before = self.store.len();
             self.store.prune_expired(
                 now_ms().saturating_mul(1_000_000),
                 lifetime_ms.saturating_mul(1_000_000),
+            );
+            debug!(
+                before,
+                after = self.store.len(),
+                lifetime_ms,
+                "pruned expired events"
             );
         }
     }
@@ -198,10 +227,15 @@ impl AntiEntropyGossip {
             Vec::new()
         };
 
-        SyncMessage::PullResponse {
-            events,
-            members: self.membership.records(),
-        }
+        let members = self.membership.records();
+        debug!(
+            events = events.len(),
+            members = members.len(),
+            include_events,
+            "answering pull"
+        );
+
+        SyncMessage::PullResponse { events, members }
     }
 
     fn merge_members(&mut self, members: Vec<PeerRecord>) {
