@@ -50,6 +50,16 @@ impl EventSet {
             .cloned()
             .collect()
     }
+
+    /// Removes events that have reached the configured lifetime.
+    pub fn prune_expired(&mut self, now_nanos: u64, lifetime_nanos: u64) {
+        self.events
+            .retain(|_, event| !is_expired(event, now_nanos, lifetime_nanos));
+    }
+}
+
+fn is_expired(event: &Event, now_nanos: u64, lifetime_nanos: u64) -> bool {
+    event.timestamp_nanos().saturating_add(lifetime_nanos) <= now_nanos
 }
 
 #[cfg(test)]
@@ -122,5 +132,20 @@ mod tests {
         let events = set.missing_from(&HashSet::new(), 2);
 
         assert_eq!(events.len(), 2);
+    }
+
+    #[test]
+    fn prune_expired_removes_old_events() {
+        let mut set = EventSet::default();
+        let old = Event::new(NodeId::from("node-a"), 1, json!("old"), 1_000);
+        let recent = Event::new(NodeId::from("node-a"), 2, json!("recent"), 2_000_000);
+
+        set.insert(old.clone());
+        set.insert(recent.clone());
+
+        set.prune_expired(2_500_000, 1_000_000);
+
+        assert!(!set.contains(old.id()));
+        assert!(set.contains(recent.id()));
     }
 }

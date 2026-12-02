@@ -134,10 +134,9 @@ pub struct GossipConfig {
     pub sync_interval_ms: u64,
     pub fanout: usize,
     pub max_events_per_response: usize,
-    #[serde(default = "default_membership_ttl_ms")]
     pub membership_ttl_ms: u64,
-    #[serde(default = "default_expiry_grace_ms")]
     pub expiry_grace_ms: u64,
+    pub event_lifetime_ms: Option<u64>,
 }
 
 impl Default for GossipConfig {
@@ -146,8 +145,9 @@ impl Default for GossipConfig {
             sync_interval_ms: 2_000,
             fanout: 3,
             max_events_per_response: 256,
-            membership_ttl_ms: default_membership_ttl_ms(),
-            expiry_grace_ms: default_expiry_grace_ms(),
+            membership_ttl_ms: 10_000,
+            expiry_grace_ms: 5_000,
+            event_lifetime_ms: None,
         }
     }
 }
@@ -158,18 +158,7 @@ impl GossipConfig {
     }
 }
 
-fn default_membership_ttl_ms() -> u64 {
-    10_000
-}
-
-fn default_expiry_grace_ms() -> u64 {
-    5_000
-}
-
 /// A multiaddr for a bootstrap or relay service.
-///
-/// The address must include an explicit `/p2p/<peer-id>` component so that the
-/// service identity is pinned by configuration.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ServiceEndpoint(String);
 
@@ -227,6 +216,7 @@ mod tests {
                 max_events_per_response: 256,
                 membership_ttl_ms: 10_000,
                 expiry_grace_ms: 3_000,
+                event_lifetime_ms: Some(30_000),
             },
         }
     }

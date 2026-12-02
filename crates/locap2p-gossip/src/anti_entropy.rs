@@ -97,6 +97,7 @@ impl AntiEntropyGossip {
     }
 
     fn pull_from_peers(&mut self) -> Result<(), GossipError> {
+        self.expire_events();
         self.refresh_local_record();
         let message = SyncMessage::Pull {
             have: self.store.summary(),
@@ -119,6 +120,15 @@ impl AntiEntropyGossip {
     fn refresh_local_record(&mut self) {
         self.membership
             .refresh_local(self.network.local_addresses(), now_ms());
+    }
+
+    fn expire_events(&mut self) {
+        if let Some(lifetime_ms) = self.config.event_lifetime_ms {
+            self.store.prune_expired(
+                now_ms().saturating_mul(1_000_000),
+                lifetime_ms.saturating_mul(1_000_000),
+            );
+        }
     }
 
     fn expire_members(&mut self) {

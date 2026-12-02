@@ -30,6 +30,7 @@ services. Local and remote runtime configurations are ignored by Git.
 | `gossip.max_events_per_response` | Maximum events in one pull response |
 | `gossip.membership_ttl_ms` | Membership record lifetime |
 | `gossip.expiry_grace_ms` | Local tolerance before reporting a member left |
+| `gossip.event_lifetime_ms` | Event retention lifetime; omitted or `null` keeps events indefinitely |
 
 Configuration is loaded as supplied.
 

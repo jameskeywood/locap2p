@@ -72,7 +72,7 @@ pub async fn run(config: RelayConfig) -> anyhow::Result<()> {
                     dst_peer_id,
                     error,
                 } => {
-                    debug!(%src_peer_id, %dst_peer_id, ?error, "relay circuit closed");
+                    warn!(%src_peer_id, %dst_peer_id, ?error, "relay circuit closed");
                 }
                 relay::Event::StatusChanged { status } => {
                     info!(?status, "relay status changed");
