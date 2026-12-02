@@ -59,9 +59,11 @@ record that gossip disseminates.
 
 ## Local discovery
 
-When `network.enable_mdns` is enabled, libp2p mDNS discovers peer addresses on the local
-network. These addresses are used only as local dial hints; they are not added
-to seed requests or gossip membership.
+When `network.enable_mdns` is enabled, libp2p mDNS discovers peer addresses on
+the local network. Addresses are used as local dial hints. Discovered peer IDs
+are offered to gossip as candidates, as are peers returned by bootstrap.
+Candidates can start the first session exchange without either bootstrap or
+relay, but they are not members until the session sync succeeds.
 
 ## Listening addresses
 
