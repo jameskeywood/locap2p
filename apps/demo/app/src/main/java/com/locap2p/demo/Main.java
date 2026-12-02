@@ -18,6 +18,7 @@ import com.locap2p.demo.model.player.Player;
 import com.locap2p.demo.model.player.Position;
 import com.locap2p.demo.model.player.PositionEvent;
 import com.locap2p.demo.run.RandomWalker;
+import com.locap2p.demo.ui.GameWindow;
 import com.locap2p.demo.ui.InspectorWindow;
 
 /**
@@ -70,6 +71,9 @@ public final class Main {
 
             if (!arguments.headless()) {
                 InspectorWindow.start(state, config.application().session());
+                GameWindow.start(
+                        state,
+                        direction -> moveSafely(client, state, direction));
             }
 
             if (arguments.random()) {
@@ -158,6 +162,18 @@ public final class Main {
 
         Position next = state.local().position().movedBy(direction);
         client.publish(next);
+    }
+
+    private static void moveSafely(
+        FrameworkClient client,
+        ApplicationState state,
+        Direction direction) {
+
+        try {
+            move(client, state, direction);
+        } catch (IOException error) {
+            System.err.printf("move failed: %s%n", error.getMessage());
+        }
     }
 
     private static void handleServerMessage(ApplicationState state, FrameworkMessage message) {
