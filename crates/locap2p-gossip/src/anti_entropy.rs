@@ -344,6 +344,7 @@ mod tests {
             network: NetworkConfig {
                 listen_addrs: Vec::new(),
                 request_timeout_ms: 1_000,
+                enable_mdns: false,
             },
             discovery: DiscoveryConfig {
                 bootstrap: Vec::new(),

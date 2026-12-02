@@ -81,6 +81,7 @@ pub struct IdentityConfig {
 pub struct NetworkConfig {
     pub listen_addrs: Vec<String>,
     pub request_timeout_ms: u64,
+    pub enable_mdns: bool,
 }
 
 /// Bootstrap gateway settings.
@@ -137,8 +138,6 @@ impl fmt::Display for ServiceEndpoint {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
-
     use super::*;
 
     fn config() -> FrameworkConfig {
@@ -157,6 +156,7 @@ mod tests {
                     "/ip4/0.0.0.0/udp/0/quic-v1".to_owned(),
                 ],
                 request_timeout_ms: 10_000,
+                enable_mdns: true,
             },
             discovery: DiscoveryConfig {
                 bootstrap: vec![ServiceEndpoint::new(

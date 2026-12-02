@@ -5,7 +5,7 @@ use std::{
 };
 
 use futures::StreamExt;
-use libp2p::{Multiaddr, PeerId, Swarm, identify, swarm::SwarmEvent};
+use libp2p::{Multiaddr, PeerId, Swarm, identify, mdns, swarm::SwarmEvent};
 use locap2p_config::FrameworkConfig;
 use locap2p_connectivity::{Connectivity, RelayEndpoint};
 use locap2p_core::NodeId;
@@ -61,6 +61,7 @@ impl Network {
             sync_protocol,
             Duration::from_millis(config.network.request_timeout_ms),
             config.connectivity.enable_dcutr,
+            config.network.enable_mdns,
         )?;
 
         for endpoint in &bootstrap {
@@ -226,6 +227,17 @@ impl Network {
                 );
                 self.connectivity.on_observed_addr(info.observed_addr);
             }
+            SwarmEvent::Behaviour(BehaviourEvent::Mdns(mdns::Event::Discovered(peers))) => {
+                for (peer_id, address) in peers {
+                    debug!(%peer_id, %address, "mDNS discovered peer address");
+                    self.swarm.add_peer_address(peer_id, address);
+                }
+            }
+            SwarmEvent::Behaviour(BehaviourEvent::Mdns(mdns::Event::Expired(peers))) => {
+                for (peer_id, address) in peers {
+                    debug!(%peer_id, %address, "mDNS peer address expired");
+                }
+            }
             event => self.handler.handle(event),
         }
     }
@@ -293,6 +305,7 @@ mod tests {
             network: NetworkConfig {
                 listen_addrs: Vec::new(),
                 request_timeout_ms: 1_000,
+                enable_mdns: false,
             },
             discovery: DiscoveryConfig {
                 bootstrap: Vec::new(),

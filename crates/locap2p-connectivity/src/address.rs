@@ -46,7 +46,7 @@ impl AddressBook {
             .iter()
             .chain(&self.external)
             .chain(&self.observed)
-            .filter(|address| is_usable_address(address))
+            .filter(|address| is_global_address(address))
             .cloned()
             .collect();
 
@@ -94,6 +94,24 @@ pub(crate) fn is_usable_address(address: &Multiaddr) -> bool {
     })
 }
 
+fn is_global_address(address: &Multiaddr) -> bool {
+    !address.iter().any(|protocol| match protocol {
+        Protocol::Ip4(address) => {
+            address.is_unspecified()
+                || address.is_loopback()
+                || address.is_private()
+                || address.is_link_local()
+        }
+        Protocol::Ip6(address) => {
+            address.is_unspecified()
+                || address.is_loopback()
+                || address.is_unique_local()
+                || address.is_unicast_link_local()
+        }
+        _ => false,
+    })
+}
+
 fn is_relayed(address: &Multiaddr) -> bool {
     address
         .iter()
@@ -114,39 +132,49 @@ mod tests {
     }
 
     #[test]
-    fn announced_addresses_include_observed_and_skip_unspecified() {
+    fn announced_addresses_include_only_global_addresses() {
         let local_peer_id = peer_id();
         let mut book = AddressBook::new(local_peer_id);
 
         book.add_listen(address("/ip4/0.0.0.0/tcp/4000"));
         book.add_listen(address("/ip4/127.0.0.1/tcp/4000"));
+        book.add_listen(address("/ip4/192.168.1.10/tcp/4000"));
         book.add_observed(address(&format!(
             "/ip4/203.0.113.5/tcp/54321/p2p/{local_peer_id}"
         )));
 
-        let addresses = book.announceable_addresses();
+        assert_eq!(
+            book.announceable_addresses(),
+            vec![address("/ip4/203.0.113.5/tcp/54321")]
+        );
+    }
+
+    #[test]
+    fn announced_addresses_skip_ipv6_local_scopes() {
+        let mut book = AddressBook::new(peer_id());
+
+        book.add_listen(address("/ip6/::1/tcp/4000"));
+        book.add_listen(address("/ip6/fe80::1/tcp/4000"));
+        book.add_listen(address("/ip6/fd00::1/tcp/4000"));
+        book.add_listen(address("/ip6/2001:4860:4860::8888/tcp/4000"));
 
         assert_eq!(
-            addresses,
-            vec![
-                address("/ip4/127.0.0.1/tcp/4000"),
-                address("/ip4/203.0.113.5/tcp/54321"),
-            ]
+            book.announceable_addresses(),
+            vec![address("/ip6/2001:4860:4860::8888/tcp/4000")]
         );
     }
 
     #[test]
     fn announced_addresses_are_deduplicated() {
-        let local_peer_id = peer_id();
-        let mut book = AddressBook::new(local_peer_id);
+        let mut book = AddressBook::new(peer_id());
 
-        book.add_listen(address("/ip4/127.0.0.1/tcp/4000"));
-        book.add_external(address("/ip4/127.0.0.1/tcp/4000"));
-        book.add_observed(address("/ip4/127.0.0.1/tcp/4000"));
+        book.add_listen(address("/ip4/203.0.113.5/tcp/4000"));
+        book.add_external(address("/ip4/203.0.113.5/tcp/4000"));
+        book.add_observed(address("/ip4/203.0.113.5/tcp/4000"));
 
         assert_eq!(
             book.announceable_addresses(),
-            vec![address("/ip4/127.0.0.1/tcp/4000")]
+            vec![address("/ip4/203.0.113.5/tcp/4000")]
         );
     }
 

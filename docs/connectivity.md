@@ -50,10 +50,18 @@ direct connection.
 The connectivity layer maintains the set of addresses advertised to other peers.
 It combines usable listen addresses, confirmed external addresses,
 identify-observed addresses, and relayed circuit addresses. Unspecified bind
-addresses such as `0.0.0.0` are excluded.
+addresses such as `0.0.0.0` are excluded, and only globally reachable addresses
+are announced. Loopback, private, link-local, and unique-local addresses stay
+local; they are discovered through mDNS when `network.enable_mdns` is enabled.
 
 These addresses are used in bootstrap seed requests and in the local membership
 record that gossip disseminates.
+
+## Local discovery
+
+When `network.enable_mdns` is enabled, libp2p mDNS discovers peer addresses on the local
+network. These addresses are used only as local dial hints; they are not added
+to seed requests or gossip membership.
 
 ## Listening addresses
 
