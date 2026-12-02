@@ -127,6 +127,7 @@ no shared ownership or locking.
 | Response limit | 256 | Maximum events returned in one pull response |
 | Membership TTL | 10 seconds | Lifetime of a membership record |
 | Expiry grace | 5 seconds | Local tolerance before reporting a member left |
+| Event lifetime | unlimited | How long events remain eligible for synchronisation |
 
 Fanout is applied independently to each pull round and each eager push. Peer
 selection rotates through the member set so that repeated rounds cover different

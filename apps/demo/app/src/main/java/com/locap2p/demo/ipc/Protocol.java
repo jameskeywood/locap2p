@@ -2,7 +2,6 @@ package com.locap2p.demo.ipc;
 
 import java.io.IOException;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -18,8 +17,7 @@ import com.locap2p.demo.model.player.PositionEvent;
  */
 public final class Protocol {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper()
-            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+    private static final ObjectMapper MAPPER = new ObjectMapper();
 
     public static FrameworkMessage parseFrameworkMessage(String line) throws IOException {
         JsonNode root = MAPPER.readTree(line);

@@ -17,12 +17,9 @@ pub struct FrameworkConfig {
     pub schema_version: u32,
     pub application: ApplicationConfig,
     pub identity: IdentityConfig,
-    #[serde(default)]
     pub network: NetworkConfig,
     pub discovery: DiscoveryConfig,
-    #[serde(default)]
     pub connectivity: ConnectivityConfig,
-    #[serde(default)]
     pub gossip: GossipConfig,
 }
 
@@ -86,18 +83,6 @@ pub struct NetworkConfig {
     pub request_timeout_ms: u64,
 }
 
-impl Default for NetworkConfig {
-    fn default() -> Self {
-        Self {
-            listen_addrs: vec![
-                "/ip4/0.0.0.0/tcp/0".to_owned(),
-                "/ip4/0.0.0.0/udp/0/quic-v1".to_owned(),
-            ],
-            request_timeout_ms: 10_000,
-        }
-    }
-}
-
 /// Bootstrap gateway settings.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DiscoveryConfig {
@@ -107,25 +92,10 @@ pub struct DiscoveryConfig {
 /// Relay and direct-connection preferences.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ConnectivityConfig {
-    #[serde(default)]
     pub relay: Vec<ServiceEndpoint>,
-    #[serde(default)]
     pub reserve_relay: bool,
-    #[serde(default = "default_true")]
     pub prefer_direct: bool,
-    #[serde(default)]
     pub enable_dcutr: bool,
-}
-
-impl Default for ConnectivityConfig {
-    fn default() -> Self {
-        Self {
-            relay: Vec::new(),
-            reserve_relay: false,
-            prefer_direct: true,
-            enable_dcutr: false,
-        }
-    }
 }
 
 /// Anti-entropy gossip policy.
@@ -134,22 +104,9 @@ pub struct GossipConfig {
     pub sync_interval_ms: u64,
     pub fanout: usize,
     pub max_events_per_response: usize,
-    #[serde(default = "default_membership_ttl_ms")]
     pub membership_ttl_ms: u64,
-    #[serde(default = "default_expiry_grace_ms")]
     pub expiry_grace_ms: u64,
-}
-
-impl Default for GossipConfig {
-    fn default() -> Self {
-        Self {
-            sync_interval_ms: 2_000,
-            fanout: 3,
-            max_events_per_response: 256,
-            membership_ttl_ms: default_membership_ttl_ms(),
-            expiry_grace_ms: default_expiry_grace_ms(),
-        }
-    }
+    pub event_lifetime_ms: Option<u64>,
 }
 
 impl GossipConfig {
@@ -158,18 +115,7 @@ impl GossipConfig {
     }
 }
 
-fn default_membership_ttl_ms() -> u64 {
-    10_000
-}
-
-fn default_expiry_grace_ms() -> u64 {
-    5_000
-}
-
 /// A multiaddr for a bootstrap or relay service.
-///
-/// The address must include an explicit `/p2p/<peer-id>` component so that the
-/// service identity is pinned by configuration.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ServiceEndpoint(String);
 
@@ -189,12 +135,10 @@ impl fmt::Display for ServiceEndpoint {
     }
 }
 
-fn default_true() -> bool {
-    true
-}
-
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     fn config() -> FrameworkConfig {
@@ -207,7 +151,13 @@ mod tests {
             identity: IdentityConfig {
                 path: PathBuf::from("state/demo/node.key"),
             },
-            network: NetworkConfig::default(),
+            network: NetworkConfig {
+                listen_addrs: vec![
+                    "/ip4/0.0.0.0/tcp/0".to_owned(),
+                    "/ip4/0.0.0.0/udp/0/quic-v1".to_owned(),
+                ],
+                request_timeout_ms: 10_000,
+            },
             discovery: DiscoveryConfig {
                 bootstrap: vec![ServiceEndpoint::new(
                     "/ip4/127.0.0.1/tcp/4002/p2p/12D3KooWTest",
@@ -227,6 +177,7 @@ mod tests {
                 max_events_per_response: 256,
                 membership_ttl_ms: 10_000,
                 expiry_grace_ms: 3_000,
+                event_lifetime_ms: Some(30_000),
             },
         }
     }

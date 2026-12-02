@@ -97,6 +97,7 @@ impl AntiEntropyGossip {
     }
 
     fn pull_from_peers(&mut self) -> Result<(), GossipError> {
+        self.expire_events();
         self.refresh_local_record();
         let message = SyncMessage::Pull {
             have: self.store.summary(),
@@ -119,6 +120,15 @@ impl AntiEntropyGossip {
     fn refresh_local_record(&mut self) {
         self.membership
             .refresh_local(self.network.local_addresses(), now_ms());
+    }
+
+    fn expire_events(&mut self) {
+        if let Some(lifetime_ms) = self.config.event_lifetime_ms {
+            self.store.prune_expired(
+                now_ms().saturating_mul(1_000_000),
+                lifetime_ms.saturating_mul(1_000_000),
+            );
+        }
     }
 
     fn expire_members(&mut self) {
@@ -145,6 +155,8 @@ impl AntiEntropyGossip {
     }
 
     fn handle_request(&mut self, peer: NodeId, request_id: RequestId, data: &[u8]) {
+        self.expire_events();
+
         let message = match codec::decode(data) {
             Ok(message) => message,
             Err(error) => {
@@ -336,11 +348,23 @@ mod tests {
             discovery: DiscoveryConfig {
                 bootstrap: Vec::new(),
             },
-            connectivity: ConnectivityConfig::default(),
-            gossip: GossipConfig::default(),
+            connectivity: ConnectivityConfig {
+                relay: Vec::new(),
+                reserve_relay: false,
+                prefer_direct: true,
+                enable_dcutr: false,
+            },
+            gossip: GossipConfig {
+                sync_interval_ms: 2_000,
+                fanout: 3,
+                max_events_per_response: 256,
+                membership_ttl_ms: 10_000,
+                expiry_grace_ms: 5_000,
+                event_lifetime_ms: None,
+            },
         };
         let network = Network::start(&config).unwrap();
-        AntiEntropyGossip::start(network, GossipConfig::default()).unwrap()
+        AntiEntropyGossip::start(network, config.gossip.clone()).unwrap()
     }
 
     fn event(seq: u64) -> Event {

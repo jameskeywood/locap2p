@@ -86,6 +86,7 @@ async fn main() -> Result<()> {
         node_id = %node_id,
         application = %config.application.id,
         session = %config.application.session,
+        event_lifetime_ms = ?config.gossip.event_lifetime_ms,
         "host ready"
     );
 

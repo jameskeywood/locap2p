@@ -297,8 +297,20 @@ mod tests {
             discovery: DiscoveryConfig {
                 bootstrap: Vec::new(),
             },
-            connectivity: ConnectivityConfig::default(),
-            gossip: GossipConfig::default(),
+            connectivity: ConnectivityConfig {
+                relay: Vec::new(),
+                reserve_relay: false,
+                prefer_direct: true,
+                enable_dcutr: false,
+            },
+            gossip: GossipConfig {
+                sync_interval_ms: 2_000,
+                fanout: 3,
+                max_events_per_response: 256,
+                membership_ttl_ms: 10_000,
+                expiry_grace_ms: 5_000,
+                event_lifetime_ms: None,
+            },
         }
     }
 

@@ -12,7 +12,7 @@ use libp2p::swarm::{NetworkBehaviour, SwarmEvent};
 use libp2p::{Multiaddr, PeerId, Swarm, identify, noise, ping, relay, tcp, yamux};
 use tracing::{debug, info, warn};
 
-pub use config::{RelayConfig, RelayLimits};
+pub use config::RelayConfig;
 
 #[derive(NetworkBehaviour)]
 struct Behaviour {
@@ -25,6 +25,15 @@ struct Behaviour {
 pub async fn run(config: RelayConfig) -> anyhow::Result<()> {
     let (identity, peer_id, endpoints) = prepare(&config)?;
     let mut swarm = build_swarm(identity, &config)?;
+    info!(
+        max_reservations = config.max_reservations,
+        max_reservations_per_peer = config.max_reservations_per_peer,
+        max_circuits = config.max_circuits,
+        max_circuits_per_peer = config.max_circuits_per_peer,
+        max_circuit_duration_ms = config.max_circuit_duration_ms,
+        max_circuit_bytes = config.max_circuit_bytes,
+        "relay limits"
+    );
     swarm
         .behaviour_mut()
         .relay
@@ -72,7 +81,7 @@ pub async fn run(config: RelayConfig) -> anyhow::Result<()> {
                     dst_peer_id,
                     error,
                 } => {
-                    debug!(%src_peer_id, %dst_peer_id, ?error, "relay circuit closed");
+                    warn!(%src_peer_id, %dst_peer_id, ?error, "relay circuit closed");
                 }
                 relay::Event::StatusChanged { status } => {
                     info!(?status, "relay status changed");
@@ -173,13 +182,13 @@ fn build_swarm(
 ) -> anyhow::Result<Swarm<Behaviour>> {
     let local_peer_id = identity.public().to_peer_id();
     let relay_config = relay::Config {
-        max_reservations: config.limits.max_reservations,
-        max_reservations_per_peer: config.limits.max_reservations_per_peer,
+        max_reservations: config.max_reservations,
+        max_reservations_per_peer: config.max_reservations_per_peer,
         reservation_duration: Duration::from_secs(60 * 60),
-        max_circuits: config.limits.max_circuits,
-        max_circuits_per_peer: config.limits.max_circuits_per_peer,
-        max_circuit_duration: config.limits.max_circuit_duration(),
-        max_circuit_bytes: config.limits.max_circuit_bytes,
+        max_circuits: config.max_circuits,
+        max_circuits_per_peer: config.max_circuits_per_peer,
+        max_circuit_duration: config.max_circuit_duration(),
+        max_circuit_bytes: config.max_circuit_bytes,
         ..Default::default()
     };
 

@@ -10,11 +10,19 @@ pub struct RelayConfig {
     /// Persistent identity key used to derive the relay peer ID.
     pub identity_path: PathBuf,
     /// Addresses advertised to the swarm as external addresses.
-    #[serde(default)]
     pub advertise_addrs: Vec<String>,
-    /// Circuit relay resource limits.
-    #[serde(default)]
-    pub limits: RelayLimits,
+    /// Maximum number of active reservations.
+    pub max_reservations: usize,
+    /// Maximum active reservations per peer.
+    pub max_reservations_per_peer: usize,
+    /// Maximum number of active circuits.
+    pub max_circuits: usize,
+    /// Maximum active circuits per peer.
+    pub max_circuits_per_peer: usize,
+    /// Maximum lifetime of a circuit.
+    pub max_circuit_duration_ms: u64,
+    /// Maximum bytes transferred over a circuit.
+    pub max_circuit_bytes: u64,
 }
 
 impl RelayConfig {
@@ -23,64 +31,8 @@ impl RelayConfig {
         let config: Self = toml::from_str(&contents)?;
         Ok(config)
     }
-}
 
-/// Resource limits applied by the relay server.
-#[derive(Debug, Clone, Deserialize)]
-pub struct RelayLimits {
-    #[serde(default = "default_max_reservations")]
-    pub max_reservations: usize,
-    #[serde(default = "default_max_reservations_per_peer")]
-    pub max_reservations_per_peer: usize,
-    #[serde(default = "default_max_circuits")]
-    pub max_circuits: usize,
-    #[serde(default = "default_max_circuits_per_peer")]
-    pub max_circuits_per_peer: usize,
-    #[serde(default = "default_max_circuit_duration_ms")]
-    pub max_circuit_duration_ms: u64,
-    #[serde(default = "default_max_circuit_bytes")]
-    pub max_circuit_bytes: u64,
-}
-
-impl Default for RelayLimits {
-    fn default() -> Self {
-        Self {
-            max_reservations: default_max_reservations(),
-            max_reservations_per_peer: default_max_reservations_per_peer(),
-            max_circuits: default_max_circuits(),
-            max_circuits_per_peer: default_max_circuits_per_peer(),
-            max_circuit_duration_ms: default_max_circuit_duration_ms(),
-            max_circuit_bytes: default_max_circuit_bytes(),
-        }
-    }
-}
-
-impl RelayLimits {
     pub fn max_circuit_duration(&self) -> Duration {
         Duration::from_millis(self.max_circuit_duration_ms)
     }
-}
-
-fn default_max_reservations() -> usize {
-    512
-}
-
-fn default_max_reservations_per_peer() -> usize {
-    16
-}
-
-fn default_max_circuits() -> usize {
-    256
-}
-
-fn default_max_circuits_per_peer() -> usize {
-    16
-}
-
-fn default_max_circuit_duration_ms() -> u64 {
-    10 * 60 * 1000
-}
-
-fn default_max_circuit_bytes() -> u64 {
-    1024 * 1024
 }

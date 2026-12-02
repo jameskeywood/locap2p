@@ -32,6 +32,7 @@
     "fanout": 3,
     "max_events_per_response": 256,
     "membership_ttl_ms": 10000,
-    "expiry_grace_ms": 5000
+    "expiry_grace_ms": 5000,
+    "event_lifetime_ms": null
   }
 }
