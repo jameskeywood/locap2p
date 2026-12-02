@@ -32,14 +32,12 @@ public final class InspectorWindow {
     private final JFrame frame;
     private final JLabel summary;
     private final PeerTableModel tableModel;
-    private final MapPanel mapPanel;
     private Timer timer;
 
     private InspectorWindow(ApplicationState state, String session) {
         this.state = state;
         this.session = session;
         this.tableModel = new PeerTableModel();
-        this.mapPanel = new MapPanel();
         this.summary = new JLabel();
         this.frame = new JFrame("locap2p inspector");
 
@@ -82,10 +80,9 @@ public final class InspectorWindow {
         JScrollPane scrollPane = new JScrollPane(table);
         scrollPane.setBorder(BorderFactory.createTitledBorder("Known peers"));
 
-        JPanel panel = new JPanel(new BorderLayout(0, 8));
+        JPanel panel = new JPanel(new BorderLayout());
         panel.setBorder(BorderFactory.createEmptyBorder(8, 10, 10, 10));
         panel.add(scrollPane, BorderLayout.CENTER);
-        panel.add(mapPanel, BorderLayout.SOUTH);
         return panel;
     }
 
@@ -108,6 +105,5 @@ public final class InspectorWindow {
                 state.memberCount()));
 
         tableModel.setPlayers(local, peers);
-        mapPanel.setPlayers(local, peers);
     }
 }
