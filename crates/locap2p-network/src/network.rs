@@ -229,13 +229,13 @@ impl Network {
             }
             SwarmEvent::Behaviour(BehaviourEvent::Mdns(mdns::Event::Discovered(peers))) => {
                 for (peer_id, address) in peers {
-                    debug!(%peer_id, %address, "mDNS discovered peer address");
+                    info!(%peer_id, %address, "mDNS peer discovered");
                     self.swarm.add_peer_address(peer_id, address);
                 }
             }
             SwarmEvent::Behaviour(BehaviourEvent::Mdns(mdns::Event::Expired(peers))) => {
                 for (peer_id, address) in peers {
-                    debug!(%peer_id, %address, "mDNS peer address expired");
+                    info!(%peer_id, %address, "mDNS peer address expired");
                 }
             }
             event => self.handler.handle(event),
