@@ -22,7 +22,7 @@ import com.locap2p.demo.model.player.Direction;
 import com.locap2p.demo.model.player.Player;
 
 /**
- * Game window showing the local player and nearby peers.
+ * Game window showing the local player and nearby peer players.
  */
 public final class GameWindow {
     private static final int REFRESH_MILLIS = 250;
@@ -95,13 +95,13 @@ public final class GameWindow {
     }
 
     private void refresh() {
-        Player local = state.local();
+        Player localPlayer = state.localPlayer();
 
         status.setText(String.format(
                 "you (%d, %d)",
-                local.position().x(),
-                local.position().y()));
-        mapPanel.setPlayers(local, state.peers());
+                localPlayer.position().x(),
+                localPlayer.position().y()));
+        mapPanel.setPlayers(localPlayer, state.peerPlayers());
     }
 
     private final class MoveAction extends AbstractAction {

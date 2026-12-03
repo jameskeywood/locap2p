@@ -8,6 +8,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import com.locap2p.demo.locality.LocalityScore;
 import com.locap2p.demo.model.player.Player;
 import com.locap2p.demo.model.player.Position;
 import com.locap2p.demo.model.player.PositionEvent;
@@ -19,11 +20,11 @@ class ApplicationStateTest {
     void startsWithLocalPlayer() {
         ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
 
-        Player local = state.local();
+        Player localPlayer = state.localPlayer();
 
-        assertEquals(LOCAL_NODE, local.nodeId());
-        assertEquals(new Position(0, 0), local.position());
-        assertEquals(0, local.seq());
+        assertEquals(LOCAL_NODE, localPlayer.nodeId());
+        assertEquals(new Position(0, 0), localPlayer.position());
+        assertEquals(0, localPlayer.seq());
     }
 
     @Test
@@ -34,7 +35,7 @@ class ApplicationStateTest {
                 new PositionEvent(LOCAL_NODE, new Position(1, 1), 1)));
         assertFalse(state.apply(
                 new PositionEvent(LOCAL_NODE, new Position(0, 0), 0)));
-        assertEquals(new Position(1, 1), state.local().position());
+        assertEquals(new Position(1, 1), state.localPlayer().position());
     }
 
     @Test
@@ -47,59 +48,94 @@ class ApplicationStateTest {
                 new PositionEvent("peer", new Position(1, 0), 1)));
         assertEquals(
                 new Position(2, 0),
-                state.peer("peer").orElseThrow().position());
-        assertEquals(new Position(0, 0), state.local().position());
+                state.peerPlayer("peer").orElseThrow().position());
+        assertEquals(new Position(0, 0), state.localPlayer().position());
     }
 
     @Test
-    void peersExposeTheirOwnState() {
+    void peerPlayersExposeTheirOwnState() {
         ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
         state.apply(new PositionEvent("peer", new Position(3, 4), 7));
 
-        List<Player> peers = state.peers();
+        List<Player> peerPlayers = state.peerPlayers();
 
-        assertEquals(1, peers.size());
+        assertEquals(1, peerPlayers.size());
 
-        Player peer = peers.get(0);
-        assertEquals("peer", peer.nodeId());
-        assertEquals(new Position(3, 4), peer.position());
-        assertEquals(7, peer.seq());
-        assertTrue(peer.ageMillis(System.nanoTime()) >= 0);
+        Player peerPlayer = peerPlayers.get(0);
+        assertEquals("peer", peerPlayer.nodeId());
+        assertEquals(new Position(3, 4), peerPlayer.position());
+        assertEquals(7, peerPlayer.seq());
+        assertTrue(peerPlayer.ageMillis(System.nanoTime()) >= 0);
     }
 
     @Test
-    void peersAreOrderedByNodeId() {
+    void peerPlayersAreOrderedByNodeId() {
         ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
         state.apply(new PositionEvent("peer-b", new Position(0, 0), 1));
         state.apply(new PositionEvent("peer-a", new Position(0, 0), 1));
 
         assertEquals(
                 List.of("peer-a", "peer-b"),
-                state.peers().stream().map(Player::nodeId).toList());
+                state.peerPlayers().stream().map(Player::nodeId).toList());
     }
 
     @Test
-    void joinedPeerWithoutPositionIsOnlyAMember() {
+    void joinedPeerPlayerWithoutPositionIsOnlyAMember() {
         ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
-        state.peerJoined("peer");
+        state.peerPlayerJoined("peer");
 
-        assertTrue(state.peers().isEmpty());
-        assertTrue(state.peer("peer").isEmpty());
+        assertTrue(state.peerPlayers().isEmpty());
+        assertTrue(state.peerPlayer("peer").isEmpty());
         assertEquals(1, state.memberCount());
     }
 
     @Test
-    void leavingPeerIsRemovedFromState() {
+    void leavingPeerPlayerIsRemovedFromState() {
         ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
-        state.peerJoined("peer");
+        state.peerPlayerJoined("peer");
         state.apply(new PositionEvent("peer", new Position(1, 1), 1));
 
-        assertEquals(1, state.peers().size());
+        assertEquals(1, state.peerPlayers().size());
 
-        state.peerLeft("peer");
+        state.peerPlayerLeft("peer");
 
-        assertTrue(state.peers().isEmpty());
-        assertTrue(state.peer("peer").isEmpty());
+        assertTrue(state.peerPlayers().isEmpty());
+        assertTrue(state.peerPlayer("peer").isEmpty());
         assertEquals(0, state.memberCount());
+    }
+
+    @Test
+    void tracksLocalityForKnownPeerPlayersOnly() {
+        ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
+        state.peerPlayerJoined("unknown");
+        state.apply(new PositionEvent("peer", new Position(2, 0), 1));
+
+        assertTrue(state.localityScore("unknown").isEmpty());
+        assertTrue(state.localityScore("peer").isPresent());
+        assertEquals(
+                LocalityScore.between(new Position(0, 0), new Position(2, 0)),
+                state.localityScore("peer").orElseThrow());
+    }
+
+    @Test
+    void localPlayerMoveRecalculatesPeerPlayerLocality() {
+        ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
+        state.apply(new PositionEvent("peer", new Position(2, 0), 1));
+
+        state.apply(new PositionEvent(LOCAL_NODE, new Position(1, 0), 1));
+
+        assertEquals(
+                LocalityScore.between(new Position(1, 0), new Position(2, 0)),
+                state.localityScore("peer").orElseThrow());
+    }
+
+    @Test
+    void leavingPeerPlayerRemovesLocality() {
+        ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
+        state.apply(new PositionEvent("peer", new Position(2, 0), 1));
+
+        state.peerPlayerLeft("peer");
+
+        assertTrue(state.localityScore("peer").isEmpty());
     }
 }

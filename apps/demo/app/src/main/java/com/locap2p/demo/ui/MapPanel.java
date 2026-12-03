@@ -13,7 +13,7 @@ import com.locap2p.demo.model.player.Player;
 import com.locap2p.demo.model.player.Position;
 
 /**
- * Draws the local player and peers inside a fixed viewport.
+ * Draws the local player and peer players inside a fixed viewport.
  */
 public final class MapPanel extends JPanel {
     private static final Color BACKGROUND = new Color(0xF7F7F2);
@@ -27,16 +27,16 @@ public final class MapPanel extends JPanel {
     private static final double LABEL_OFFSET_Y = 4.0;
     private static final int LABEL_LENGTH = 8;
 
-    private Player local;
-    private List<Player> peers = List.of();
+    private Player localPlayer;
+    private List<Player> peerPlayers = List.of();
 
     public MapPanel() {
         setBackground(BACKGROUND);
     }
 
-    public void setPlayers(Player local, List<Player> peers) {
-        this.local = local;
-        this.peers = List.copyOf(peers);
+    public void setPlayers(Player localPlayer, List<Player> peerPlayers) {
+        this.localPlayer = localPlayer;
+        this.peerPlayers = List.copyOf(peerPlayers);
         repaint();
     }
 
@@ -44,7 +44,7 @@ public final class MapPanel extends JPanel {
     protected void paintComponent(Graphics graphics) {
         super.paintComponent(graphics);
 
-        if (local == null) {
+        if (localPlayer == null) {
             return;
         }
 
@@ -63,25 +63,25 @@ public final class MapPanel extends JPanel {
         Viewport viewport = Viewport.forPanel(
                 getWidth(),
                 getHeight(),
-                local.position());
+                localPlayer.position());
 
-        for (Player peer : peers) {
-            if (!viewport.contains(peer.position())) {
+        for (Player peerPlayer : peerPlayers) {
+            if (!viewport.contains(peerPlayer.position())) {
                 continue;
             }
 
             drawNode(
                     g,
-                    viewport.x(peer.position().x()),
-                    viewport.y(peer.position().y()),
+                    viewport.x(peerPlayer.position().x()),
+                    viewport.y(peerPlayer.position().y()),
                     PEER_COLOR,
-                    label(peer.nodeId()));
+                    label(peerPlayer.nodeId()));
         }
 
         drawNode(
                 g,
-                viewport.x(local.position().x()),
-                viewport.y(local.position().y()),
+                viewport.x(localPlayer.position().x()),
+                viewport.y(localPlayer.position().y()),
                 LOCAL_COLOR,
                 "you");
     }

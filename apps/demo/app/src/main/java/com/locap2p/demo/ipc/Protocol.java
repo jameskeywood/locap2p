@@ -6,9 +6,10 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
-import com.locap2p.demo.model.config.FrameworkConfig;
+import com.locap2p.demo.json.Json;
+import com.locap2p.demo.model.ipc.ApplicationFrame;
 import com.locap2p.demo.model.ipc.FrameworkEvent;
-import com.locap2p.demo.model.ipc.FrameworkMessage;
+import com.locap2p.demo.model.ipc.FrameworkFrame;
 import com.locap2p.demo.model.player.Position;
 import com.locap2p.demo.model.player.PositionEvent;
 
@@ -16,29 +17,48 @@ import com.locap2p.demo.model.player.PositionEvent;
  * Encodes and decodes IPC frames exchanged with the framework host.
  */
 public final class Protocol {
+    private static final ObjectMapper MAPPER = Json.mapper();
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private Protocol() {
+    }
 
-    public static FrameworkMessage parseFrameworkMessage(String line) throws IOException {
+    public static FrameworkFrame parseFrameworkFrame(String line) throws IOException {
         JsonNode root = MAPPER.readTree(line);
         String type = root.path("type").asText();
 
         return switch (type) {
-            case "ready" -> new FrameworkMessage.Ready(root.path("node_id").asText());
+            case "ready" -> new FrameworkFrame.Ready(root.path("node_id").asText());
 
-            case "event" -> new FrameworkMessage.EventMessage(
-                MAPPER.treeToValue(root.path("event"),
-                FrameworkEvent.class)
-            );
+            case "event" -> new FrameworkFrame.Event(
+                    MAPPER.treeToValue(root.path("event"), FrameworkEvent.class));
 
-            case "peer_joined" -> new FrameworkMessage.PeerJoined(root.path("node_id").asText());
+            case "peer_joined" -> new FrameworkFrame.PeerJoined(root.path("node_id").asText());
 
-            case "peer_left" -> new FrameworkMessage.PeerLeft(root.path("node_id").asText());
+            case "peer_left" -> new FrameworkFrame.PeerLeft(root.path("node_id").asText());
 
-            case "error" -> new FrameworkMessage.Error(root.path("message").asText());
+            case "error" -> new FrameworkFrame.Error(root.path("message").asText());
 
             default -> throw new IllegalArgumentException("unknown frame type: " + type);
         };
+    }
+
+    public static String encode(ApplicationFrame frame) {
+        ObjectNode root = switch (frame) {
+            case ApplicationFrame.Configure configure -> {
+                ObjectNode node = MAPPER.createObjectNode();
+                node.put("type", "configure");
+                node.set("config", MAPPER.valueToTree(configure.config()));
+                yield node;
+            }
+            case ApplicationFrame.Publish publish -> {
+                ObjectNode node = MAPPER.createObjectNode();
+                node.put("type", "publish");
+                node.set("payload", MAPPER.valueToTree(publish.payload()));
+                yield node;
+            }
+        };
+
+        return root.toString();
     }
 
     public static PositionEvent parsePositionEvent(FrameworkEvent event) throws IOException {
@@ -46,21 +66,4 @@ public final class Protocol {
 
         return new PositionEvent(event.author(), position, event.seq());
     }
-
-    public static String configure(FrameworkConfig config) throws IOException {
-        ObjectNode frame = MAPPER.createObjectNode();
-        frame.put("type", "configure");
-        frame.set("config", MAPPER.readTree(config.toJson()));
-
-        return frame.toString();
-    }
-
-    public static String publish(Object payload) {
-        ObjectNode frame = MAPPER.createObjectNode();
-        frame.put("type", "publish");
-        frame.set("payload", MAPPER.valueToTree(payload));
-
-        return frame.toString();
-    }
-
 }
