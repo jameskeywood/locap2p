@@ -19,7 +19,7 @@ class LocalityScoreTest {
     void scoreDecreasesWithDistance() {
         Position origin = new Position(0, 0);
         double near = LocalityScore.between(origin, new Position(1, 0));
-        double far = LocalityScore.between(origin, new Position(100, 0));
+        double far = LocalityScore.between(origin, new Position(1_000, 0));
 
         assertTrue(near > far);
         assertTrue(far < 0.01);

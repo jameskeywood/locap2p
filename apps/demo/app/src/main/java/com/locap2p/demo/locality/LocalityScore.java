@@ -7,7 +7,7 @@ import com.locap2p.demo.model.player.Position;
  */
 public final class LocalityScore {
     // the distance at which locality is ~ 0.37
-    private static final double LOCALITY_RADIUS = 20.0;
+    private static final double LOCALITY_RADIUS = 40.0;
 
     private LocalityScore() {
     }
