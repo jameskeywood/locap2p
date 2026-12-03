@@ -13,30 +13,32 @@ import com.locap2p.demo.model.player.Player;
 import com.locap2p.demo.model.player.Position;
 
 /**
- * Draws the local player and peers inside a fixed viewport.
+ * Draws the local player and peer players inside a fixed viewport.
  */
 public final class MapPanel extends JPanel {
     private static final Color BACKGROUND = new Color(0xF7F7F2);
+    private static final Color GRID_COLOR = new Color(0xDCDCD4);
     private static final Color LOCAL_COLOR = new Color(0x2E7D32);
     private static final Color PEER_COLOR = new Color(0x1565C0);
     private static final int VIEW_RADIUS = 10;
     private static final int VIEW_SIZE = VIEW_RADIUS * 2 + 1;
+    private static final int GRID_SPACING = 4;
     private static final double CELL_CENTER_OFFSET = 0.5;
     private static final double NODE_RADIUS = 7.0;
     private static final double LABEL_OFFSET_X = 3.0;
     private static final double LABEL_OFFSET_Y = 4.0;
     private static final int LABEL_LENGTH = 8;
 
-    private Player local;
-    private List<Player> peers = List.of();
+    private Player localPlayer;
+    private List<Player> peerPlayers = List.of();
 
     public MapPanel() {
         setBackground(BACKGROUND);
     }
 
-    public void setPlayers(Player local, List<Player> peers) {
-        this.local = local;
-        this.peers = List.copyOf(peers);
+    public void setPlayers(Player localPlayer, List<Player> peerPlayers) {
+        this.localPlayer = localPlayer;
+        this.peerPlayers = List.copyOf(peerPlayers);
         repaint();
     }
 
@@ -44,7 +46,7 @@ public final class MapPanel extends JPanel {
     protected void paintComponent(Graphics graphics) {
         super.paintComponent(graphics);
 
-        if (local == null) {
+        if (localPlayer == null) {
             return;
         }
 
@@ -53,35 +55,64 @@ public final class MapPanel extends JPanel {
             g.setRenderingHint(
                     RenderingHints.KEY_ANTIALIASING,
                     RenderingHints.VALUE_ANTIALIAS_ON);
-            drawPlayers(g);
+
+            Viewport viewport = Viewport.forPanel(
+                    getWidth(),
+                    getHeight(),
+                    localPlayer.position());
+            drawGrid(g, viewport);
+            drawPlayers(g, viewport);
         } finally {
             g.dispose();
         }
     }
 
-    private void drawPlayers(Graphics2D g) {
-        Viewport viewport = Viewport.forPanel(
-                getWidth(),
-                getHeight(),
-                local.position());
+    private void drawGrid(Graphics2D g, Viewport viewport) {
+        g.setColor(GRID_COLOR);
 
-        for (Player peer : peers) {
-            if (!viewport.contains(peer.position())) {
+        int firstCellX = viewport.centerX() - VIEW_RADIUS;
+        int lastCellX = viewport.centerX() + VIEW_RADIUS;
+        for (int cellX = firstGridLine(firstCellX);
+                cellX <= lastCellX;
+                cellX += GRID_SPACING) {
+
+            int x = (int) Math.round(viewport.x(cellX));
+            g.drawLine(x, 0, x, getHeight());
+        }
+
+        int firstCellY = viewport.centerY() - VIEW_RADIUS;
+        int lastCellY = viewport.centerY() + VIEW_RADIUS;
+        for (int cellY = firstGridLine(firstCellY);
+                cellY <= lastCellY;
+                cellY += GRID_SPACING) {
+
+            int y = (int) Math.round(viewport.y(cellY));
+            g.drawLine(0, y, getWidth(), y);
+        }
+    }
+
+    private static int firstGridLine(int cell) {
+        return Math.floorDiv(cell, GRID_SPACING) * GRID_SPACING;
+    }
+
+    private void drawPlayers(Graphics2D g, Viewport viewport) {
+        for (Player peerPlayer : peerPlayers) {
+            if (!viewport.contains(peerPlayer.position())) {
                 continue;
             }
 
             drawNode(
                     g,
-                    viewport.x(peer.position().x()),
-                    viewport.y(peer.position().y()),
+                    viewport.x(peerPlayer.position().x()),
+                    viewport.y(peerPlayer.position().y()),
                     PEER_COLOR,
-                    label(peer.nodeId()));
+                    label(peerPlayer.nodeId()));
         }
 
         drawNode(
                 g,
-                viewport.x(local.position().x()),
-                viewport.y(local.position().y()),
+                viewport.x(localPlayer.position().x()),
+                viewport.y(localPlayer.position().y()),
                 LOCAL_COLOR,
                 "you");
     }
@@ -138,12 +169,12 @@ public final class MapPanel extends JPanel {
                     && Math.abs(position.y() - centerY) <= VIEW_RADIUS;
         }
 
-        double x(int worldX) {
+        double x(double worldX) {
             return originX
                     + (VIEW_RADIUS + (worldX - centerX) + CELL_CENTER_OFFSET) * cellSize;
         }
 
-        double y(int worldY) {
+        double y(double worldY) {
             return originY
                     + (VIEW_RADIUS - (worldY - centerY) + CELL_CENTER_OFFSET) * cellSize;
         }

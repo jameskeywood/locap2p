@@ -1,11 +1,6 @@
 package com.locap2p.demo.model.config;
 
-import java.io.IOException;
-import java.nio.file.Path;
 import java.util.List;
-
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 
 /**
  * Configuration passed to the framework host over IPC.
@@ -18,17 +13,6 @@ public record FrameworkConfig(
         Discovery discovery,
         Connectivity connectivity,
         Gossip gossip) {
-
-    private static final ObjectMapper MAPPER = new ObjectMapper()
-            .setPropertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE);
-
-    public static FrameworkConfig load(Path path) throws IOException {
-        return MAPPER.readValue(path.toFile(), FrameworkConfig.class);
-    }
-
-    public String toJson() throws IOException {
-        return MAPPER.writeValueAsString(this);
-    }
 
     public record Application(String id, String session) {
     }
