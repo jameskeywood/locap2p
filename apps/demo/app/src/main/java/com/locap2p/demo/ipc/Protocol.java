@@ -56,6 +56,13 @@ public final class Protocol {
                 node.set("payload", MAPPER.valueToTree(publish.payload()));
                 yield node;
             }
+            case ApplicationFrame.Locality locality -> {
+                ObjectNode node = MAPPER.createObjectNode();
+                node.put("type", "locality");
+                node.put("node_id", locality.nodeId());
+                node.put("score", locality.score());
+                yield node;
+            }
         };
 
         return root.toString();

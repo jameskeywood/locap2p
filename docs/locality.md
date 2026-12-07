@@ -1,7 +1,24 @@
-Locality is a value between 0 and 1.
+# Locality
 
-0 represents two nodes that have no interest in each other.
+Locality is an application-defined relevance score between two nodes.
 
-1 represents two nodes that are highly interested in each other.
+- Values are expected in `[0, 1]`.
+- `0` means no interest.
+- `1` means high interest.
+- Unknown peers default to `0.5`.
+- Locality is local to the observing node and is not replicated.
+- The framework treats application-provided values as authoritative and does
+  not validate them.
+- Scores are removed when a peer leaves.
 
-Nodes should default to a locality score of 0.5.
+Scores are stored in the framework's `locap2p-locality` crate. Applications
+update them with the IPC `locality` frame described in [ipc.md](ipc.md).
+
+`LocalityAntiEntropyGossip` maps a score to a peer-selection weight:
+
+```text
+weight(score) = 1 + 8 * score
+```
+
+The resulting weights are used by smooth weighted round-robin selection. See
+[gossip.md](gossip.md).

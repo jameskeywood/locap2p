@@ -1,5 +1,7 @@
 package com.locap2p.demo;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -9,6 +11,7 @@ import java.util.OptionalDouble;
 import java.util.Set;
 
 import com.locap2p.demo.locality.LocalityTracker;
+import com.locap2p.demo.model.locality.LocalityEvent;
 import com.locap2p.demo.model.player.Player;
 import com.locap2p.demo.model.player.Position;
 import com.locap2p.demo.model.player.PositionEvent;
@@ -25,6 +28,7 @@ public final class ApplicationState {
     private final Map<String, Player> peerPlayers = new HashMap<>();
     private final Set<String> members = new HashSet<>();
     private final LocalityTracker locality = new LocalityTracker();
+    private final Deque<LocalityEvent> pendingLocalityUpdates = new ArrayDeque<>();
 
     public ApplicationState(String localNodeId, Position initialPosition) {
         this.localNodeId = localNodeId;
@@ -62,6 +66,12 @@ public final class ApplicationState {
         return locality.snapshot();
     }
 
+    public synchronized List<LocalityEvent> drainLocalityUpdates() {
+        List<LocalityEvent> updates = List.copyOf(pendingLocalityUpdates);
+        pendingLocalityUpdates.clear();
+        return updates;
+    }
+
     public synchronized boolean isLocal(String author) {
         return localNodeId.equals(author);
     }
@@ -80,6 +90,7 @@ public final class ApplicationState {
         members.remove(nodeId);
         peerPlayers.remove(nodeId);
         locality.peerPlayerLeft(nodeId);
+        pendingLocalityUpdates.removeIf(event -> event.peerId().equals(nodeId));
     }
 
     public synchronized boolean apply(PositionEvent event) {
@@ -91,7 +102,8 @@ public final class ApplicationState {
             }
 
             localPlayer = localPlayer.updated(event, nowNanos);
-            locality.localPlayerMoved(localPlayer.position(), peerPlayers.values());
+            pendingLocalityUpdates.addAll(
+                    locality.localPlayerMoved(localPlayer.position(), peerPlayers.values()));
             return true;
         }
 
@@ -105,7 +117,8 @@ public final class ApplicationState {
                 : currentPeerPlayer.updated(event, nowNanos);
         peerPlayers.put(event.author(), updatedPeerPlayer);
         members.add(event.author());
-        locality.peerPlayerMoved(localPlayer.position(), updatedPeerPlayer);
+        pendingLocalityUpdates.addAll(
+                locality.peerPlayerMoved(localPlayer.position(), updatedPeerPlayer));
         return true;
     }
 }

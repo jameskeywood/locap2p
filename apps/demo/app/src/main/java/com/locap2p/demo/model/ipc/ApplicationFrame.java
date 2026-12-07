@@ -11,4 +11,7 @@ public sealed interface ApplicationFrame {
 
     record Publish(Object payload) implements ApplicationFrame {
     }
+
+    record Locality(String nodeId, double score) implements ApplicationFrame {
+    }
 }

@@ -1,47 +1,67 @@
 package com.locap2p.demo.locality;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.OptionalDouble;
 
+import com.locap2p.demo.model.locality.LocalityEvent;
 import com.locap2p.demo.model.player.Player;
 import com.locap2p.demo.model.player.Position;
 
 /**
- * Caches each peer player's locality score relative to the local player.
+ * Caches peer locality scores relative to the local player.
  *
- * <p>A missing score means the peer player has no known position yet; it is
- * distinct from a score of {@code 0.0}, which means the peer player is
- * infinitely far away.
- *
- * <p>This class is not thread-safe. Callers must provide their own
- * synchronisation.
+ * Not thread safe.
  */
 public final class LocalityTracker {
     private final Map<String, Double> scores = new HashMap<>();
 
-    public void localPlayerMoved(
+    public List<LocalityEvent> localPlayerMoved(
             Position localPlayerPosition,
             Collection<Player> peerPlayers) {
 
+        List<LocalityEvent> updates = new ArrayList<>(peerPlayers.size());
+
         for (Player peerPlayer : peerPlayers) {
-            scores.put(
-                    peerPlayer.nodeId(),
-                    LocalityScore.between(localPlayerPosition, peerPlayer.position()));
+            double score = LocalityScore.between(
+                    localPlayerPosition,
+                    peerPlayer.position());
+
+            if (updateScore(peerPlayer.nodeId(), score)) {
+                updates.add(new LocalityEvent(peerPlayer.nodeId(), score));
+            }
         }
+
+        return updates;
     }
 
-    public void peerPlayerMoved(Position localPlayerPosition, Player peerPlayer) {
-        scores.put(
-                peerPlayer.nodeId(),
-                LocalityScore.between(localPlayerPosition, peerPlayer.position()));
+    public List<LocalityEvent> peerPlayerMoved(
+            Position localPlayerPosition,
+            Player peerPlayer) {
+
+        double score = LocalityScore.between(
+                localPlayerPosition,
+                peerPlayer.position());
+
+        if (!updateScore(peerPlayer.nodeId(), score)) {
+            return List.of();
+        }
+
+        return List.of(new LocalityEvent(peerPlayer.nodeId(), score));
     }
 
     public void peerPlayerLeft(String nodeId) {
         scores.remove(nodeId);
     }
 
+    /**
+     * Returns the cached score.
+     *
+     * Empty when the peer has no known position.
+     */
     public OptionalDouble score(String nodeId) {
         Double score = scores.get(nodeId);
         return score == null ? OptionalDouble.empty() : OptionalDouble.of(score);
@@ -49,5 +69,10 @@ public final class LocalityTracker {
 
     public Map<String, Double> snapshot() {
         return Map.copyOf(scores);
+    }
+
+    private boolean updateScore(String nodeId, double score) {
+        Double previous = scores.put(nodeId, score);
+        return previous == null || Double.compare(previous, score) != 0;
     }
 }

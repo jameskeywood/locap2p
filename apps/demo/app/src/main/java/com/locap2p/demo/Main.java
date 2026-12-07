@@ -14,6 +14,7 @@ import com.locap2p.demo.ipc.Protocol;
 import com.locap2p.demo.model.config.FrameworkConfig;
 import com.locap2p.demo.model.ipc.FrameworkEvent;
 import com.locap2p.demo.model.ipc.FrameworkFrame;
+import com.locap2p.demo.model.locality.LocalityEvent;
 import com.locap2p.demo.model.player.Direction;
 import com.locap2p.demo.model.player.Player;
 import com.locap2p.demo.model.player.Position;
@@ -62,7 +63,7 @@ public final class Main {
             ApplicationState state = new ApplicationState(
                     client.nodeId(),
                     new Position(0, 0));
-            client.listen(message -> handleFrameworkMessage(state, message));
+            client.listen(message -> handleFrameworkMessage(client, state, message));
             Runtime.getRuntime().addShutdownHook(
                     new Thread(client::close, "locap2p-shutdown"));
 
@@ -176,10 +177,14 @@ public final class Main {
         }
     }
 
-    private static void handleFrameworkMessage(ApplicationState state, FrameworkFrame message) {
+    private static void handleFrameworkMessage(
+            FrameworkClient client,
+            ApplicationState state,
+            FrameworkFrame message) {
+
         switch (message) {
             case FrameworkFrame.Event event ->
-                    handleEvent(state, event.event());
+                    handleEvent(client, state, event.event());
             case FrameworkFrame.PeerJoined joined -> {
                 state.peerPlayerJoined(joined.nodeId());
                 System.out.printf("peer joined: %s%n", joined.nodeId());
@@ -195,7 +200,11 @@ public final class Main {
         }
     }
 
-    private static void handleEvent(ApplicationState state, FrameworkEvent frameworkEvent) {
+    private static void handleEvent(
+            FrameworkClient client,
+            ApplicationState state,
+            FrameworkEvent frameworkEvent) {
+
         try {
             PositionEvent event = Protocol.parsePositionEvent(frameworkEvent);
             if (!state.apply(event)) {
@@ -215,11 +224,23 @@ public final class Main {
                         event.position().x(),
                         event.position().y());
             }
+
+            sendLocalityUpdates(client, state);
         } catch (IOException | IllegalArgumentException error) {
             System.err.printf(
                     "ignored malformed event from %s: %s%n",
                     frameworkEvent.author(),
                     error.getMessage());
+        }
+    }
+
+    private static void sendLocalityUpdates(FrameworkClient client, ApplicationState state) {
+        for (LocalityEvent update : state.drainLocalityUpdates()) {
+            try {
+                client.setLocality(update.peerId(), update.score());
+            } catch (IOException error) {
+                System.err.printf("locality update failed: %s%n", error.getMessage());
+            }
         }
     }
 }

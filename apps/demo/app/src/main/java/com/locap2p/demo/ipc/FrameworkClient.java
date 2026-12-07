@@ -87,6 +87,10 @@ public final class FrameworkClient implements AutoCloseable {
         socket.writeLine(Protocol.encode(new ApplicationFrame.Publish(payload)));
     }
 
+    public synchronized void setLocality(String nodeId, double score) throws IOException {
+        socket.writeLine(Protocol.encode(new ApplicationFrame.Locality(nodeId, score)));
+    }
+
     @Override
     public synchronized void close() {
         if (closed) {

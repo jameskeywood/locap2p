@@ -5,10 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
 
 import com.locap2p.demo.locality.LocalityScore;
+import com.locap2p.demo.model.locality.LocalityEvent;
 import com.locap2p.demo.model.player.Player;
 import com.locap2p.demo.model.player.Position;
 import com.locap2p.demo.model.player.PositionEvent;
@@ -137,5 +140,43 @@ class ApplicationStateTest {
         state.peerPlayerLeft("peer");
 
         assertTrue(state.localityScore("peer").isEmpty());
+    }
+
+    @Test
+    void peerMoveQueuesLocalityUpdateOnce() {
+        ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
+
+        state.apply(new PositionEvent("peer", new Position(2, 0), 1));
+
+        List<LocalityEvent> updates = state.drainLocalityUpdates();
+        assertEquals(1, updates.size());
+        assertEquals("peer", updates.get(0).peerId());
+        assertTrue(state.drainLocalityUpdates().isEmpty());
+    }
+
+    @Test
+    void localMoveQueuesUpdatesForEveryPeerPlayer() {
+        ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
+        state.apply(new PositionEvent("first", new Position(2, 0), 1));
+        state.apply(new PositionEvent("second", new Position(4, 0), 1));
+        state.drainLocalityUpdates();
+
+        state.apply(new PositionEvent(LOCAL_NODE, new Position(1, 0), 1));
+
+        List<LocalityEvent> updates = state.drainLocalityUpdates();
+        assertEquals(2, updates.size());
+        assertEquals(Set.of("first", "second"), updates.stream()
+                .map(LocalityEvent::peerId)
+                .collect(Collectors.toSet()));
+    }
+
+    @Test
+    void leavingPeerPlayerDropsPendingLocalityUpdate() {
+        ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
+        state.apply(new PositionEvent("peer", new Position(2, 0), 1));
+
+        state.peerPlayerLeft("peer");
+
+        assertTrue(state.drainLocalityUpdates().isEmpty());
     }
 }
