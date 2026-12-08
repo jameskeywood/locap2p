@@ -5,41 +5,20 @@ use locap2p_core::{
     Event, EventId, EventSet, NodeId,
     membership::{MembershipChange, MembershipView, PeerRecord, now_ms},
 };
+use locap2p_locality::LocalityScores;
 use locap2p_network::{Network, NetworkEvent, RequestId};
 use tokio::time::{Interval, MissedTickBehavior, interval};
 use tracing::{debug, warn};
 
-use crate::{Gossip, GossipError, GossipEvent, codec, message::SyncMessage};
+use crate::{
+    GossipError, GossipEvent,
+    selection::{Dissemination, PeerSelector, SelectionContext},
+};
 
-#[derive(Default)]
-struct PeerSelector {
-    cursor: usize,
-}
+use super::{codec, message::SyncMessage};
 
-impl PeerSelector {
-    fn select(&mut self, peers: &BTreeSet<NodeId>, fanout: usize) -> Vec<NodeId> {
-        if peers.is_empty() || fanout == 0 {
-            return Vec::new();
-        }
-
-        let peers: Vec<NodeId> = peers.iter().cloned().collect();
-        let start = self.cursor % peers.len();
-        let count = fanout.min(peers.len());
-        let selected = peers
-            .iter()
-            .cycle()
-            .skip(start)
-            .take(count)
-            .cloned()
-            .collect();
-
-        self.cursor = (start + count) % peers.len();
-        selected
-    }
-}
-
-/// Gossip strategy based on periodic pull anti-entropy and eager push.
-pub struct AntiEntropyGossip {
+/// Shared anti-entropy mechanism used by the gossip implementations.
+pub(crate) struct AntiEntropyEngine<S: PeerSelector> {
     network: Network,
     store: EventSet,
     config: GossipConfig,
@@ -47,12 +26,16 @@ pub struct AntiEntropyGossip {
     candidates: BTreeSet<NodeId>,
     pending: VecDeque<GossipEvent>,
     ticker: Interval,
-    selector: PeerSelector,
+    selector: S,
+    locality: LocalityScores,
 }
 
-impl AntiEntropyGossip {
-    /// Creates an anti-entropy gossip instance.
-    pub fn start(network: Network, config: GossipConfig) -> Result<Self, GossipError> {
+impl<S: PeerSelector> AntiEntropyEngine<S> {
+    pub(crate) fn start(
+        network: Network,
+        config: GossipConfig,
+        selector: S,
+    ) -> Result<Self, GossipError> {
         let membership = MembershipView::new(
             network.local_node_id(),
             network.local_addresses(),
@@ -71,12 +54,14 @@ impl AntiEntropyGossip {
             candidates: BTreeSet::new(),
             pending: VecDeque::new(),
             ticker,
-            selector: PeerSelector::default(),
+            selector,
+            locality: LocalityScores::default(),
         })
     }
 
     fn send_to_fanout(
         &mut self,
+        operation: Dissemination,
         message: &SyncMessage,
         include_candidates: bool,
     ) -> Result<(), GossipError> {
@@ -85,7 +70,19 @@ impl AntiEntropyGossip {
         if include_candidates {
             targets.extend(self.candidates.iter().cloned());
         }
-        let peers = self.selector.select(&targets, self.config.fanout);
+        let peers = self.selector.select(SelectionContext {
+            operation,
+            peers: &targets,
+            fanout: self.config.fanout,
+            locality: &self.locality,
+        });
+        debug!(
+            ?operation,
+            fanout = self.config.fanout,
+            targets = targets.len(),
+            selected = ?peers,
+            "selected peers"
+        );
 
         for peer in peers {
             if let Err(error) = self.network.request(&peer, data.clone()) {
@@ -104,7 +101,7 @@ impl AntiEntropyGossip {
             members: self.membership.records(),
         };
 
-        self.send_to_fanout(&message, true)
+        self.send_to_fanout(Dissemination::Pull, &message, true)
     }
 
     fn push_to_peers(&mut self, events: Vec<Event>) -> Result<(), GossipError> {
@@ -114,7 +111,7 @@ impl AntiEntropyGossip {
             members: self.membership.records(),
         };
 
-        self.send_to_fanout(&message, false)
+        self.send_to_fanout(Dissemination::Push, &message, false)
     }
 
     fn refresh_local_record(&mut self) {
@@ -223,6 +220,7 @@ impl AntiEntropyGossip {
                 }
                 MembershipChange::Left { peer_id } => {
                     self.candidates.remove(&peer_id);
+                    self.locality.remove(&peer_id);
                     self.pending.push_back(GossipEvent::PeerLeft(peer_id));
                 }
                 MembershipChange::AddressesUpdated { peer_id, addresses } => {
@@ -292,10 +290,12 @@ impl AntiEntropyGossip {
             .extend(inserted.into_iter().map(GossipEvent::Event));
         count
     }
-}
 
-impl Gossip for AntiEntropyGossip {
-    async fn publish(&mut self, event: Event) -> Result<(), GossipError> {
+    pub(crate) fn set_locality(&mut self, node_id: NodeId, score: f64) {
+        self.locality.set(node_id, score);
+    }
+
+    pub(crate) async fn publish(&mut self, event: Event) -> Result<(), GossipError> {
         if self.integrate(event.clone()) {
             self.push_to_peers(vec![event])?;
         }
@@ -303,7 +303,7 @@ impl Gossip for AntiEntropyGossip {
         Ok(())
     }
 
-    async fn next_event(&mut self) -> Option<GossipEvent> {
+    pub(crate) async fn next_event(&mut self) -> Option<GossipEvent> {
         loop {
             if let Some(event) = self.pending.pop_front() {
                 return Some(event);
@@ -331,8 +331,9 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::selection::RoundRobinSelector;
 
-    fn gossip() -> AntiEntropyGossip {
+    fn gossip() -> AntiEntropyEngine<RoundRobinSelector> {
         let directory = tempfile::tempdir().unwrap();
         let config = FrameworkConfig {
             schema_version: CONFIG_SCHEMA_VERSION,
@@ -367,7 +368,13 @@ mod tests {
             },
         };
         let network = Network::start(&config).unwrap();
-        AntiEntropyGossip::start(network, config.gossip.clone()).unwrap()
+
+        AntiEntropyEngine::start(
+            network,
+            config.gossip.clone(),
+            RoundRobinSelector::default(),
+        )
+        .unwrap()
     }
 
     fn event(seq: u64) -> Event {
@@ -424,36 +431,18 @@ mod tests {
         assert!(gossip.candidates.contains(&peer));
     }
 
-    #[test]
-    fn peer_selection_rotates_round_robin() {
-        let peers = BTreeSet::from([
-            NodeId::from("node-a"),
-            NodeId::from("node-b"),
-            NodeId::from("node-c"),
-        ]);
-        let mut selector = PeerSelector::default();
+    #[tokio::test]
+    async fn locality_is_stored_and_removed_when_peer_leaves() {
+        let mut gossip = gossip();
+        let peer = NodeId::from("peer");
 
-        assert_eq!(
-            selector.select(&peers, 2),
-            vec![NodeId::from("node-a"), NodeId::from("node-b")]
-        );
-        assert_eq!(
-            selector.select(&peers, 2),
-            vec![NodeId::from("node-c"), NodeId::from("node-a")]
-        );
-        assert_eq!(
-            selector.select(&peers, 2),
-            vec![NodeId::from("node-b"), NodeId::from("node-c")]
-        );
-    }
+        gossip.set_locality(peer.clone(), 0.9);
+        assert_eq!(gossip.locality.score(&peer), 0.9);
 
-    #[test]
-    fn peer_selection_handles_empty_peers_and_zero_fanout() {
-        let mut selector = PeerSelector::default();
+        gossip.apply_membership_changes(vec![MembershipChange::Left {
+            peer_id: peer.clone(),
+        }]);
 
-        assert!(selector.select(&BTreeSet::new(), 2).is_empty());
-
-        let peers = BTreeSet::from([NodeId::from("node-a")]);
-        assert!(selector.select(&peers, 0).is_empty());
+        assert_eq!(gossip.locality.score(&peer), 0.5);
     }
 }

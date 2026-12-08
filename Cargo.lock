@@ -2149,6 +2149,7 @@ version = "0.1.0"
 dependencies = [
  "locap2p-config",
  "locap2p-core",
+ "locap2p-locality",
  "locap2p-network",
  "serde",
  "serde_json",
@@ -2194,6 +2195,13 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "tokio",
+]
+
+[[package]]
+name = "locap2p-locality"
+version = "0.1.0"
+dependencies = [
+ "locap2p-core",
 ]
 
 [[package]]

@@ -4,6 +4,7 @@ import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.GraphicsEnvironment;
 import java.util.List;
+import java.util.Map;
 
 import javax.swing.BorderFactory;
 import javax.swing.JFrame;
@@ -78,7 +79,7 @@ public final class InspectorWindow {
         table.setRowHeight(ROW_HEIGHT);
 
         JScrollPane scrollPane = new JScrollPane(table);
-        scrollPane.setBorder(BorderFactory.createTitledBorder("Known peers"));
+        scrollPane.setBorder(BorderFactory.createTitledBorder("Known peer players"));
 
         JPanel panel = new JPanel(new BorderLayout());
         panel.setBorder(BorderFactory.createEmptyBorder(8, 10, 10, 10));
@@ -92,18 +93,19 @@ public final class InspectorWindow {
     }
 
     private void refresh() {
-        Player local = state.local();
-        List<Player> peers = state.peers();
+        Player localPlayer = state.localPlayer();
+        List<Player> peerPlayers = state.peerPlayers();
+        Map<String, Double> localityScores = state.localityScores();
 
         summary.setText(String.format(
-                "node %s   session %s   local (%d, %d)   players %d   members %d",
-                local.nodeId(),
+                "node %s   session %s   localPlayer (%d, %d)   players %d   members %d",
+                localPlayer.nodeId(),
                 session,
-                local.position().x(),
-                local.position().y(),
-                peers.size(),
+                localPlayer.position().x(),
+                localPlayer.position().y(),
+                peerPlayers.size(),
                 state.memberCount()));
 
-        tableModel.setPlayers(local, peers);
+        tableModel.setPlayers(localPlayer, peerPlayers, localityScores);
     }
 }

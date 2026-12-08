@@ -7,7 +7,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 import com.locap2p.demo.model.config.FrameworkConfig;
-import com.locap2p.demo.model.ipc.FrameworkMessage;
+import com.locap2p.demo.model.ipc.ApplicationFrame;
+import com.locap2p.demo.model.ipc.FrameworkFrame;
 
 /**
  * Manages the framework host process and its IPC connection.
@@ -43,19 +44,19 @@ public final class FrameworkClient implements AutoCloseable {
             process.getOutputStream().close();
 
             socket.accept(process);
-            socket.writeLine(Protocol.configure(config));
+            socket.writeLine(Protocol.encode(new ApplicationFrame.Configure(config)));
 
             String readyLine = socket.readLine();
             if (readyLine == null) {
                 throw new IOException("framework host exited before becoming ready");
             }
 
-            FrameworkMessage first = Protocol.parseFrameworkMessage(readyLine);
-            if (first instanceof FrameworkMessage.Error error) {
+            FrameworkFrame first = Protocol.parseFrameworkFrame(readyLine);
+            if (first instanceof FrameworkFrame.Error error) {
                 throw new IOException(
                         "framework host rejected configuration: " + error.message());
             }
-            if (!(first instanceof FrameworkMessage.Ready ready)) {
+            if (!(first instanceof FrameworkFrame.Ready ready)) {
                 throw new IOException("expected ready frame but received: " + first);
             }
 
@@ -76,14 +77,18 @@ public final class FrameworkClient implements AutoCloseable {
         return nodeId;
     }
 
-    public synchronized void listen(Consumer<FrameworkMessage> listener) {
+    public synchronized void listen(Consumer<FrameworkFrame> listener) {
         Thread.ofVirtual()
                 .name("locap2p-ipc-reader")
                 .start(() -> readFrames(listener));
     }
 
     public synchronized void publish(Object payload) throws IOException {
-        socket.writeLine(Protocol.publish(payload));
+        socket.writeLine(Protocol.encode(new ApplicationFrame.Publish(payload)));
+    }
+
+    public synchronized void setLocality(String nodeId, double score) throws IOException {
+        socket.writeLine(Protocol.encode(new ApplicationFrame.Locality(nodeId, score)));
     }
 
     @Override
@@ -110,7 +115,7 @@ public final class FrameworkClient implements AutoCloseable {
         }
     }
 
-    private void readFrames(Consumer<FrameworkMessage> listener) {
+    private void readFrames(Consumer<FrameworkFrame> listener) {
         try {
             String line;
             while ((line = socket.readLine()) != null) {
@@ -119,7 +124,7 @@ public final class FrameworkClient implements AutoCloseable {
                 }
 
                 try {
-                    listener.accept(Protocol.parseFrameworkMessage(line));
+                    listener.accept(Protocol.parseFrameworkFrame(line));
                 } catch (IOException | RuntimeException error) {
                     System.err.printf("invalid IPC frame: %s%n", error.getMessage());
                 }

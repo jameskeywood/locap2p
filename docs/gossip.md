@@ -2,26 +2,47 @@
 
 ## Overview
 
-The gossip layer delivers every correct event to every correct node using two
-mechanisms:
+The gossip layer delivers application events to peers using:
 
-- **Eager push** for low publish latency.
-- **Periodic pull** for convergence after loss, disconnection, or late joins.
+- **eager push** when an event is published, for low latency;
+- **periodic pull**, for repair after loss, disconnection, or late joins.
 
-Gossip also owns session membership. Bootstrap only provides initial seed
-candidates; members are established, refreshed and expired through gossip.
+Gossip also owns session membership. Bootstrap only supplies candidate peers;
+membership records establish and expire actual members.
 
-The application-facing side is described in [ipc.md](ipc.md), seed discovery in
-[discovery.md](discovery.md), and relay/direct connectivity in
-[connectivity.md](connectivity.md).
+## Implementations
 
-## Transport and membership
+### `AntiEntropyGossip`
 
-libp2p provides transports, connections, and connectivity. Events and membership
-records are carried over a session-scoped synchronization protocol using
-libp2p's request/response channel. Requests and responses are opaque byte strings
-framed with CBOR; the gossip layer performs its own JSON encoding inside those
-bytes.
+The baseline implementation.
+
+- Peer selection is round-robin.
+- Pull and push rotate independently through their target sets.
+- Locality scores are accepted but do not affect selection.
+- Pull contacts up to `fanout` active members and candidates each sync interval.
+- Push contacts up to `fanout` active members when a local event is published.
+
+### `LocalityAntiEntropyGossip`
+
+Anti-entropy with locality-weighted peer selection.
+
+- Peer selection is smooth weighted round-robin.
+- Weight is `1 + 8 * locality_score`.
+- Pull and push maintain independent selection state.
+- Locality defaults to `0.5` for unknown peers.
+- Total pull and push volume is unchanged; locality changes how the fixed
+  number of slots is distributed between peers.
+- Equal scores reproduce round-robin selection.
+- Positive weights guarantee eventual selection. There is no random
+  exploration.
+- When `fanout` is greater than or equal to the number of eligible peers, all
+  peers are selected every round and locality has no effect.
+
+`start` uses `LocalityAntiEntropyGossip`. `AntiEntropyGossip` remains available
+by direct construction. Locality storage and score semantics are described in
+[locality.md](locality.md).
+
+## Membership
 
 Each node has a versioned membership record:
 
@@ -35,100 +56,64 @@ PeerRecord {
 }
 ```
 
-Records are merged by version. A higher version replaces a lower version. An
-`active` record adds the peer to the member set; a `left` record removes it and
-acts as a tombstone.
+Records are merged by version. A newer active record adds a member; a newer
+`left` record removes it. Peers renew their records periodically. A peer
+expires locally after its record lifetime plus the configured grace period.
 
-Membership records are included in every pull, pull response and push. This
-full-state exchange keeps the implementation simple for small sessions. Peers
-renew their own records periodically, extending `expires_at_ms`. A crashed peer
-disappears when its last record expires, with a local grace period.
+Membership records are included in every pull, pull response and push.
 
-Bootstrap seed candidates are used for the initial membership exchange only.
-They are not reported as members until an active membership record is observed.
-
-## Message exchange
-
-| Exchange | Request | Response |
-|---|---|---|
-| Pull | Event digest and membership records | Missing events and membership records |
-| Push | New events and membership records | An acknowledgement |
-
-Membership is merged before application events are accepted. Application events
-are served only to active members.
-
-Every event received in a push or pull response is validated before it is
-integrated.
-
-## Pull anti-entropy
+## Pull
 
 Every sync interval, a node:
 
-1. Refreshes its local membership record with its current reachable addresses.
-2. Selects up to the configured fanout of peers, rotating through active
-   members and any seed candidates.
-3. Sends each selected peer its event digest and membership records.
-4. Receives missing events and membership records in the responses.
-5. Merges membership changes.
-6. Verifies and integrates events from active members.
-7. Notifies the application only about newly integrated events and membership
-   transitions.
+1. refreshes its local membership record;
+2. builds a `Pull` containing its event digest and membership records;
+3. selects peers using its peer selector;
+4. sends the same request to each selected peer;
+5. merges returned membership records;
+6. validates and merges missing events from active members.
 
-The responder compares the requester's digest with its own event set and returns
-up to the configured maximum number of missing events. Responses are capped to
-keep individual messages bounded. If more events are missing, they are obtained
-on later pull rounds.
+A pull only transfers events from the responder to the requester. A node's own
+events reach the responder through push, or when the responder pulls from it.
 
-## Eager push
+## Push
 
-When an event is published locally:
+When an application event is published:
 
-1. The gossip layer integrates it into its local event set.
-2. If the event is new, gossip notifies the application and sends it to up to
-   the configured fanout of active members.
-3. Each receiver validates and integrates the event, then acknowledges it.
+1. gossip integrates it into the local event set;
+2. if it is new, gossip emits it to the application;
+3. gossip selects active members using its peer selector;
+4. gossip sends a `Push` containing the event and membership records.
 
-Push is best-effort and is not forwarded on receipt, so only the first hop is
-immediate. Nodes further away obtain the event through their next pull.
+Receivers merge membership, validate the event, integrate it if the sender is an
+active member, and return `PushAck`.
 
-If a push fails, the peer is offline, or the publisher has no peers, pull
-repairs the missing state later. Duplicate events received by both push and pull
-are ignored because the event set only grows.
+Push is not forwarded on receipt. Distant nodes receive events through pull.
+Duplicates received through both push and pull are ignored because the event set
+is grow-only.
 
 ## Event loop
 
-The gossip layer runs a single event loop that serves three sources of work:
-queued application notifications, the periodic pull timer, and network events.
-
-Queued notifications are delivered before more network events are processed.
-Locally published events enter the queue when they are integrated; remote events
-enter it only when they are new. The network only makes progress while this loop
-is being polled.
-
-Keeping all state access inside one event loop means the replicated state needs
-no shared ownership or locking.
+A single event loop handles queued application notifications, the pull timer,
+and network events. All event-set and membership access happens in that loop, so
+no locks are required.
 
 ## Failure handling
 
-- A failed request is logged and ignored; the next pull retries.
-- Malformed or unexpected messages are discarded.
-- Duplicate events are idempotently ignored.
-- Offline nodes catch up when they reconnect and pull again.
-- Late joiners begin with an empty digest and pull the full history in batches.
-- Membership records expire locally after the configured TTL plus grace period.
-- Seed candidates that fail are removed from the candidate set.
+- Failed requests are logged and retried by later pulls.
+- Malformed messages are discarded.
+- Duplicate events are ignored.
+- Offline nodes catch up after reconnecting.
+- Membership records expire after their TTL plus grace.
+- Failed candidates are removed from the candidate set.
 
 ## Configuration
 
-| Setting | Default | Meaning |
-|---|---|---|
-| Sync interval | 1 second (demo) | Time between pull rounds |
-| Fanout | 3 | Peers contacted per pull or push |
-| Response limit | 256 | Maximum events returned in one pull response |
-| Membership TTL | 10 seconds | Lifetime of a membership record |
-| Expiry grace | 5 seconds | Local tolerance before reporting a member left |
-| Event lifetime | unlimited | How long events remain eligible for synchronisation |
-
-Fanout is applied independently to each pull round and each eager push. Peer
-selection rotates through the member set so that repeated rounds cover different
-peers.
+| Setting | Meaning |
+|---|---|
+| `sync_interval_ms` | Time between pull rounds |
+| `fanout` | Peers contacted per pull or push |
+| `max_events_per_response` | Maximum events returned by one pull response |
+| `membership_ttl_ms` | Membership record lifetime |
+| `expiry_grace_ms` | Local tolerance before reporting a member left |
+| `event_lifetime_ms` | Event retention lifetime; `null` keeps events indefinitely |

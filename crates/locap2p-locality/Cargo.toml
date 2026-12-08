@@ -1,0 +1,7 @@
+[package]
+name = "locap2p-locality"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+locap2p-core = { workspace = true }

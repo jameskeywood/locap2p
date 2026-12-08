@@ -1,19 +1,18 @@
-//! Anti-entropy gossip implementation.
+//! Event dissemination implementations.
 
 use std::future::Future;
 
 use locap2p_config::GossipConfig;
-use locap2p_core::Event;
+use locap2p_core::{Event, NodeId};
 use locap2p_network::Network;
 
 mod anti_entropy;
-mod codec;
 mod error;
 mod event;
-mod message;
+mod selection;
 
-pub use anti_entropy::AntiEntropyGossip;
-pub use error::{CodecError, GossipError};
+pub use anti_entropy::{AntiEntropyGossip, LocalityAntiEntropyGossip};
+pub use error::GossipError;
 pub use event::GossipEvent;
 
 /// Abstraction over an event dissemination strategy.
@@ -26,9 +25,12 @@ pub trait Gossip: Send {
 
     /// Waits for the next gossip event.
     fn next_event(&mut self) -> impl Future<Output = Option<GossipEvent>> + Send;
+
+    /// Applies an application-provided locality score for a peer.
+    fn set_locality(&mut self, node_id: NodeId, score: f64);
 }
 
-/// Starts the active gossip implementation.
+/// Starts the locality-weighted gossip implementation.
 pub fn start(network: Network, config: &GossipConfig) -> Result<impl Gossip, GossipError> {
-    AntiEntropyGossip::start(network, config.clone())
+    LocalityAntiEntropyGossip::start(network, config.clone())
 }

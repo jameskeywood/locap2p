@@ -44,6 +44,7 @@ returned, or that peers have joined.
 |---|---|---|
 | configure | config | Supply the application configuration; must be the first frame |
 | publish | payload | Ask the host to create and publish an event |
+| locality | node_id, score | Supply a peer's locality score |
 
 Configure frame:
 
@@ -60,6 +61,13 @@ The full configuration schema is described in
 
 The payload is application-defined JSON. The host adds the event metadata:
 author, sequence number, timestamp, and content-addressed identifier.
+
+```json
+{"type":"locality","node_id":"12D3KooW...","score":0.82}
+```
+
+Applications should supply values in `[0, 1]`. The framework stores the score as
+supplied and does not validate or clamp it.
 
 ## Host to application
 

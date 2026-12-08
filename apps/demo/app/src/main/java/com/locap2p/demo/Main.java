@@ -8,11 +8,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
 
+import com.locap2p.demo.config.FrameworkConfigLoader;
 import com.locap2p.demo.ipc.FrameworkClient;
 import com.locap2p.demo.ipc.Protocol;
 import com.locap2p.demo.model.config.FrameworkConfig;
 import com.locap2p.demo.model.ipc.FrameworkEvent;
-import com.locap2p.demo.model.ipc.FrameworkMessage;
+import com.locap2p.demo.model.ipc.FrameworkFrame;
+import com.locap2p.demo.model.locality.LocalityEvent;
 import com.locap2p.demo.model.player.Direction;
 import com.locap2p.demo.model.player.Player;
 import com.locap2p.demo.model.player.Position;
@@ -50,7 +52,7 @@ public final class Main {
 
         FrameworkConfig config;
         try {
-            config = FrameworkConfig.load(arguments.config());
+            config = FrameworkConfigLoader.load(arguments.config());
         } catch (IOException | IllegalArgumentException error) {
             System.err.println("failed to load configuration: " + error.getMessage());
             System.exit(1);
@@ -61,13 +63,13 @@ public final class Main {
             ApplicationState state = new ApplicationState(
                     client.nodeId(),
                     new Position(0, 0));
-            client.listen(message -> handleServerMessage(state, message));
+            client.listen(message -> handleFrameworkMessage(client, state, message));
             Runtime.getRuntime().addShutdownHook(
                     new Thread(client::close, "locap2p-shutdown"));
 
             System.out.println("Node: " + client.nodeId());
             System.out.println("Session: " + config.application().session());
-            System.out.println("Commands: up, down, left, right, pos, quit");
+            System.out.println("Commands: up, down, left, right, quit");
 
             if (!arguments.headless()) {
                 InspectorWindow.start(state, config.application().session());
@@ -77,7 +79,7 @@ public final class Main {
             }
 
             if (arguments.random()) {
-                new RandomWalker(client::publish).run(state.local().position());
+                new RandomWalker(client::publish).run(state.localPlayer().position());
             } else {
                 readCommands(client, state);
             }
@@ -145,7 +147,6 @@ public final class Main {
                 case "quit" -> {
                     return;
                 }
-                case "pos" -> printLocal(state.local());
                 case "up" -> move(client, state, Direction.UP);
                 case "down" -> move(client, state, Direction.DOWN);
                 case "left" -> move(client, state, Direction.LEFT);
@@ -160,7 +161,7 @@ public final class Main {
         ApplicationState state,
         Direction direction) throws IOException {
 
-        Position next = state.local().position().movedBy(direction);
+        Position next = state.localPlayer().position().movedBy(direction);
         client.publish(next);
     }
 
@@ -176,26 +177,34 @@ public final class Main {
         }
     }
 
-    private static void handleServerMessage(ApplicationState state, FrameworkMessage message) {
+    private static void handleFrameworkMessage(
+            FrameworkClient client,
+            ApplicationState state,
+            FrameworkFrame message) {
+
         switch (message) {
-            case FrameworkMessage.EventMessage event ->
-                    handleEvent(state, event.event());
-            case FrameworkMessage.PeerJoined joined -> {
-                state.peerJoined(joined.nodeId());
+            case FrameworkFrame.Event event ->
+                    handleEvent(client, state, event.event());
+            case FrameworkFrame.PeerJoined joined -> {
+                state.peerPlayerJoined(joined.nodeId());
                 System.out.printf("peer joined: %s%n", joined.nodeId());
             }
-            case FrameworkMessage.PeerLeft left -> {
-                state.peerLeft(left.nodeId());
+            case FrameworkFrame.PeerLeft left -> {
+                state.peerPlayerLeft(left.nodeId());
                 System.out.printf("peer left: %s%n", left.nodeId());
             }
-            case FrameworkMessage.Error error ->
+            case FrameworkFrame.Error error ->
                     System.err.printf("framework error: %s%n", error.message());
-            case FrameworkMessage.Ready ignored -> {
+            case FrameworkFrame.Ready ignored -> {
             }
         }
     }
 
-    private static void handleEvent(ApplicationState state, FrameworkEvent frameworkEvent) {
+    private static void handleEvent(
+            FrameworkClient client,
+            ApplicationState state,
+            FrameworkEvent frameworkEvent) {
+
         try {
             PositionEvent event = Protocol.parsePositionEvent(frameworkEvent);
             if (!state.apply(event)) {
@@ -203,7 +212,11 @@ public final class Main {
             }
 
             if (state.isLocal(event.author())) {
-                printLocal(state.local());
+                Player localPlayer = state.localPlayer();
+                System.out.printf(
+                        "you: (%d, %d)%n",
+                        localPlayer.position().x(),
+                        localPlayer.position().y());
             } else {
                 System.out.printf(
                         "peer %s: (%d, %d)%n",
@@ -211,6 +224,8 @@ public final class Main {
                         event.position().x(),
                         event.position().y());
             }
+
+            sendLocalityUpdates(client, state);
         } catch (IOException | IllegalArgumentException error) {
             System.err.printf(
                     "ignored malformed event from %s: %s%n",
@@ -219,10 +234,13 @@ public final class Main {
         }
     }
 
-    private static void printLocal(Player player) {
-        System.out.printf(
-                "you: (%d, %d)%n",
-                player.position().x(),
-                player.position().y());
+    private static void sendLocalityUpdates(FrameworkClient client, ApplicationState state) {
+        for (LocalityEvent update : state.drainLocalityUpdates()) {
+            try {
+                client.setLocality(update.peerId(), update.score());
+            } catch (IOException error) {
+                System.err.printf("locality update failed: %s%n", error.getMessage());
+            }
+        }
     }
 }

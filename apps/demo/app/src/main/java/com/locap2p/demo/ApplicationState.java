@@ -1,12 +1,17 @@
 package com.locap2p.demo;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.Set;
 
+import com.locap2p.demo.locality.LocalityTracker;
+import com.locap2p.demo.model.locality.LocalityEvent;
 import com.locap2p.demo.model.player.Player;
 import com.locap2p.demo.model.player.Position;
 import com.locap2p.demo.model.player.PositionEvent;
@@ -18,31 +23,34 @@ public final class ApplicationState {
     private static final long INITIAL_SEQ = 0;
 
     private final String localNodeId;
-    private final Map<String, Player> peers = new HashMap<>();
+    private Player localPlayer;
+
+    private final Map<String, Player> peerPlayers = new HashMap<>();
     private final Set<String> members = new HashSet<>();
-    private Player local;
+    private final LocalityTracker locality = new LocalityTracker();
+    private final Deque<LocalityEvent> pendingLocalityUpdates = new ArrayDeque<>();
 
     public ApplicationState(String localNodeId, Position initialPosition) {
         this.localNodeId = localNodeId;
-        this.local = new Player(
-                localNodeId,
-                initialPosition,
-                INITIAL_SEQ,
-                System.nanoTime());
+        this.localPlayer = new Player(
+            localNodeId,
+            initialPosition,
+            INITIAL_SEQ,
+            System.nanoTime());
     }
 
-    public synchronized Player local() {
-        return local;
+    public synchronized Player localPlayer() {
+        return localPlayer;
     }
 
-    public synchronized Optional<Player> peer(String nodeId) {
-        return Optional.ofNullable(peers.get(nodeId));
+    public synchronized Optional<Player> peerPlayer(String nodeId) {
+        return Optional.ofNullable(peerPlayers.get(nodeId));
     }
 
-    public synchronized List<Player> peers() {
-        return peers.keySet().stream()
+    public synchronized List<Player> peerPlayers() {
+        return peerPlayers.keySet().stream()
                 .sorted()
-                .map(peers::get)
+                .map(peerPlayers::get)
                 .toList();
     }
 
@@ -50,47 +58,67 @@ public final class ApplicationState {
         return members.size();
     }
 
+    public synchronized OptionalDouble localityScore(String nodeId) {
+        return locality.score(nodeId);
+    }
+
+    public synchronized Map<String, Double> localityScores() {
+        return locality.snapshot();
+    }
+
+    public synchronized List<LocalityEvent> drainLocalityUpdates() {
+        List<LocalityEvent> updates = List.copyOf(pendingLocalityUpdates);
+        pendingLocalityUpdates.clear();
+        return updates;
+    }
+
     public synchronized boolean isLocal(String author) {
         return localNodeId.equals(author);
     }
 
-    public synchronized void peerJoined(String nodeId) {
+    public synchronized void peerPlayerJoined(String nodeId) {
         if (!isLocal(nodeId)) {
             members.add(nodeId);
         }
     }
 
-    public synchronized void peerLeft(String nodeId) {
+    public synchronized void peerPlayerLeft(String nodeId) {
         if (isLocal(nodeId)) {
             return;
         }
 
         members.remove(nodeId);
-        peers.remove(nodeId);
+        peerPlayers.remove(nodeId);
+        locality.peerPlayerLeft(nodeId);
+        pendingLocalityUpdates.removeIf(event -> event.peerId().equals(nodeId));
     }
 
     public synchronized boolean apply(PositionEvent event) {
         long nowNanos = System.nanoTime();
 
         if (isLocal(event.author())) {
-            if (!local.accepts(event)) {
+            if (!localPlayer.accepts(event)) {
                 return false;
             }
 
-            local = local.updated(event, nowNanos);
+            localPlayer = localPlayer.updated(event, nowNanos);
+            pendingLocalityUpdates.addAll(
+                    locality.localPlayerMoved(localPlayer.position(), peerPlayers.values()));
             return true;
         }
 
-        Player current = peers.get(event.author());
-        if (current != null && !current.accepts(event)) {
+        Player currentPeerPlayer = peerPlayers.get(event.author());
+        if (currentPeerPlayer != null && !currentPeerPlayer.accepts(event)) {
             return false;
         }
 
-        Player updated = current == null
+        Player updatedPeerPlayer = currentPeerPlayer == null
                 ? new Player(event.author(), event.position(), event.seq(), nowNanos)
-                : current.updated(event, nowNanos);
-        peers.put(event.author(), updated);
+                : currentPeerPlayer.updated(event, nowNanos);
+        peerPlayers.put(event.author(), updatedPeerPlayer);
         members.add(event.author());
+        pendingLocalityUpdates.addAll(
+                locality.peerPlayerMoved(localPlayer.position(), updatedPeerPlayer));
         return true;
     }
 }

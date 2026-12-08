@@ -9,12 +9,3 @@ pub enum GossipError {
     #[error(transparent)]
     Network(#[from] NetworkError),
 }
-
-/// Errors returned when encoding or validating gossip messages.
-#[derive(Debug, Error)]
-pub enum CodecError {
-    #[error("malformed gossip message: {0}")]
-    Malformed(#[from] serde_json::Error),
-    #[error("event id does not match event content")]
-    InvalidEventId,
-}

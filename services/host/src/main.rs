@@ -11,7 +11,7 @@ use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::net::UnixStream;
 use tokio::net::unix::OwnedWriteHalf;
 use tokio::sync::mpsc;
-use tracing::{info, warn};
+use tracing::{debug, info, warn};
 use tracing_subscriber::EnvFilter;
 
 mod host;
@@ -94,6 +94,10 @@ async fn main() -> Result<()> {
         tokio::select! {
             frame = read_frame::<ApplicationFrame, _>(&mut lines) => {
                 match frame {
+                    Ok(Some(ApplicationFrame::Locality { node_id, score })) => {
+                        debug!(%node_id, score, "updated locality score");
+                        host.set_locality(node_id, score);
+                    }
                     Ok(Some(ApplicationFrame::Publish { payload })) => {
                         let event = host.create_event(payload);
                         let event_id = event.id().clone();

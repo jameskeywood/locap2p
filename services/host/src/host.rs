@@ -36,6 +36,11 @@ impl<G: Gossip> Host<G> {
     pub async fn next_event(&mut self) -> Option<GossipEvent> {
         self.gossip.next_event().await
     }
+
+    /// Applies an application-provided locality score for a peer.
+    pub fn set_locality(&mut self, node_id: NodeId, score: f64) {
+        self.gossip.set_locality(node_id, score);
+    }
 }
 
 fn now_nanos() -> u64 {

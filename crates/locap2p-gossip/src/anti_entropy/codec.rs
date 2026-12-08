@@ -1,4 +1,15 @@
-use crate::{CodecError, message::SyncMessage};
+use thiserror::Error;
+
+use super::message::SyncMessage;
+
+/// Errors returned when encoding or validating anti-entropy messages.
+#[derive(Debug, Error)]
+pub(crate) enum CodecError {
+    #[error("malformed gossip message: {0}")]
+    Malformed(#[from] serde_json::Error),
+    #[error("event id does not match event content")]
+    InvalidEventId,
+}
 
 pub(crate) fn encode(message: &SyncMessage) -> Result<Vec<u8>, serde_json::Error> {
     serde_json::to_vec(message)

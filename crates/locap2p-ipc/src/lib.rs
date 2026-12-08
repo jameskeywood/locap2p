@@ -17,6 +17,7 @@ pub const MAX_FRAME_BYTES: usize = 64 * 1024;
 pub enum ApplicationFrame {
     Configure { config: FrameworkConfig },
     Publish { payload: Value },
+    Locality { node_id: NodeId, score: f64 },
 }
 
 /// Frames sent from the framework host to an application.
@@ -98,6 +99,21 @@ mod tests {
     async fn client_frame_round_trips() {
         let frame = ApplicationFrame::Publish {
             payload: json!({ "x": 1, "y": 2 }),
+        };
+        let (mut writer, reader) = duplex(1024);
+
+        write_frame(&mut writer, &frame).await.unwrap();
+        let mut lines = BufReader::new(reader).lines();
+        let decoded: Option<ApplicationFrame> = read_frame(&mut lines).await.unwrap();
+
+        assert_eq!(decoded, Some(frame));
+    }
+
+    #[tokio::test]
+    async fn locality_frame_round_trips() {
+        let frame = ApplicationFrame::Locality {
+            node_id: NodeId::from("peer"),
+            score: 0.82,
         };
         let (mut writer, reader) = duplex(1024);
 
