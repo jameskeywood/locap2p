@@ -162,6 +162,10 @@ config/applications/rust-demo.remote.json
 ```sh
 cargo build -p locap2p-ipc-host
 
+./apps/locap2p-java-demo/gradlew -p apps/locap2p-java-demo :app:run --args="--host-bin $PWD/target/debug/locap2p-ipc-host --config $PWD/config/applications/java-demo.local.json"
+
+./apps/locap2p-java-demo/gradlew -p apps/locap2p-java-demo :app:run --args="--host-bin $PWD/target/debug/locap2p-ipc-host --config $PWD/config/applications/java-demo.local.json --headless --random"
+
 ./apps/locap2p-java-demo/gradlew -p apps/locap2p-java-demo :app:run --args="--host-bin $PWD/target/debug/locap2p-ipc-host --config $PWD/config/applications/java-demo.remote.json"
 ```
 
