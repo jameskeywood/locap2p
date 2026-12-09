@@ -74,7 +74,7 @@ Each service prints the endpoint to put into the application configuration.
 
 ### Configuration
 
-The services need configuration files set-up. Examples can be found:
+Services need configuration files set-up. Examples can be found:
 ```
 config/services/bootstrap.example.toml
 config/services/relay.example.toml
@@ -86,12 +86,6 @@ config/services/bootstrap.local.toml
 config/services/bootstrap.remote.toml
 config/services/relay.local.toml
 config/services/relay.remote.toml
-```
-
-Application configuration examples are under:
-```
-config/applications/java-demo.example.json
-config/applications/rust-demo.example.json
 ```
 
 ### Cargo
@@ -150,7 +144,20 @@ Need to populate the `deploy/.env` file. Use the `deploy/.env.example` file as r
 
 Application configuration examples live in `config/applications/`. Copy an example to a local or remote file and fill in the endpoints printed by the bootstrap and relay services.
 
-### Java demo (IPC)
+```
+config/applications/java-demo.example.json
+config/applications/rust-demo.example.json
+```
+
+Copy these over and configure them appropriately:
+```
+config/applications/java-demo.local.json
+config/applications/java-demo.remote.json
+config/applications/rust-demo.local.json
+config/applications/rust-demo.remote.json
+```
+
+### Java demo (via IPC)
 
 ```sh
 cargo build -p locap2p-ipc-host
