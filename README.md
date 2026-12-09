@@ -2,7 +2,7 @@
 
 Trust-based locality-aware framework for distributed applications.
 
-## Architecture
+## Network architecture
 
 ```mermaid
 flowchart LR
@@ -12,10 +12,46 @@ flowchart LR
 	end
 	
 	C[node]
+	D[node]
+	E[node]
+	F[node]
+	G[node]
 
 	C <--> A
 	C <--> B
+	C <--> D
+	C --> E		
+	D <--> E
+	E <--> G
+	F <--> G
 ```
+
+## Framework / application architecture
+```mermaid
+flowchart TD
+	subgraph Rust application process
+		A[Application code]
+		B[locap2p-host]
+	end
+	
+	subgraph Other application process
+		C[Application code]
+		D[locap2p-ipc-host]
+		E[locap2p-host]
+	end
+	
+	F[locap2p-gossip]
+	G[locap2p-network]
+	
+	A <--> B
+	B <--> F
+	C <--> D
+	D <--> E
+	E <--> F
+	F <--> G
+```
+
+Rust applications link `locap2p-host` and call it directly. Applications in other languages use `locap2p-ipc-host`, which exposes the same host over newline-delimited JSON on a Unix socket. Both paths use the same gossip and networking layers.
 
 ## Dependencies
 
@@ -36,22 +72,27 @@ Each service prints the endpoint to put into the application configuration.
 
 ### Configuration
 
-The services need configuration files set-up. Examples can be found:
+Services need configuration files set-up. Examples can be found:
 ```
 config/services/bootstrap.example.toml
 config/services/relay.example.toml
 ```
 
-Use these examples to populate:
+Use these examples to populate the profile-specific files:
 ```
-config/services/bootstrap.toml
-config/services/relay.toml
+config/services/bootstrap.local.toml
+config/services/bootstrap.remote.toml
+config/services/relay.local.toml
+config/services/relay.remote.toml
 ```
 
 ### Cargo
 ```sh
-cargo run -p locap2p-bootstrap -- --config config/services/bootstrap.toml
-cargo run -p locap2p-relay -- --config config/services/relay.toml
+cargo run -p locap2p-bootstrap -- --config config/services/bootstrap.local.toml
+cargo run -p locap2p-relay -- --config config/services/relay.local.toml
+
+cargo run -p locap2p-bootstrap -- --config config/services/bootstrap.remote.toml
+cargo run -p locap2p-relay -- --config config/services/relay.remote.toml
 ```
 
 ### Docker
@@ -97,14 +138,41 @@ doctl compute ssh-key list
 
 Need to populate the `deploy/.env` file. Use the `deploy/.env.example` file as reference. Put the SSH key fingerprint in `deploy/.env` as `DO_SSH_KEY`.
 
-## Running demo application
+## Running the demo applications
+
+Application configuration examples live in `config/applications/`. Copy an example to a local or remote file and fill in the endpoints printed by the bootstrap and relay services.
+
+```
+config/applications/java-demo.example.json
+config/applications/rust-demo.example.json
+```
+
+Copy these over and configure them appropriately:
+```
+config/applications/java-demo.local.json
+config/applications/java-demo.remote.json
+config/applications/rust-demo.local.json
+config/applications/rust-demo.remote.json
+```
+
+### Java demo (via IPC)
 
 ```sh
-cargo build -p locap2p-host
+cargo build -p locap2p-ipc-host
 
-./apps/demo/gradlew -p apps/demo :app:run --args="--host-bin $PWD/target/debug/locap2p-host --config $PWD/config/application.remote.json"
+./apps/locap2p-java-demo/gradlew -p apps/locap2p-java-demo :app:run --args="--host-bin $PWD/target/debug/locap2p-ipc-host --config $PWD/config/applications/java-demo.local.json"
 
-./apps/demo/gradlew -p apps/demo :app:run --args="--host-bin $PWD/target/debug/locap2p-host --config $PWD/config/application.remote.json --headless --random"
+./apps/locap2p-java-demo/gradlew -p apps/locap2p-java-demo :app:run --args="--host-bin $PWD/target/debug/locap2p-ipc-host --config $PWD/config/applications/java-demo.local.json --headless --random"
+
+./apps/locap2p-java-demo/gradlew -p apps/locap2p-java-demo :app:run --args="--host-bin $PWD/target/debug/locap2p-ipc-host --config $PWD/config/applications/java-demo.remote.json"
+```
+
+### Rust demo (direct host)
+
+```sh
+cargo run -p locap2p-rust-demo -- --config config/applications/rust-demo.local.json
+
+cargo run -p locap2p-rust-demo -- --config config/applications/rust-demo.remote.json
 ```
 
 ## Useful resources

@@ -3,7 +3,7 @@
 .idea
 .gradle
 target
-apps
+apps/locap2p-java-demo
 docs
 config
 deploy

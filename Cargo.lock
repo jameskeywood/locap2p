@@ -2163,17 +2163,14 @@ dependencies = [
 name = "locap2p-host"
 version = "0.1.0"
 dependencies = [
- "anyhow",
- "clap",
  "locap2p-config",
  "locap2p-core",
  "locap2p-gossip",
- "locap2p-ipc",
  "locap2p-network",
  "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
  "tokio",
- "tracing",
- "tracing-subscriber",
 ]
 
 [[package]]
@@ -2195,6 +2192,21 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "tokio",
+]
+
+[[package]]
+name = "locap2p-ipc-host"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "locap2p-host",
+ "locap2p-ipc",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]
@@ -2236,6 +2248,18 @@ dependencies = [
  "tokio",
  "toml",
  "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "locap2p-rust-demo"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "locap2p-host",
+ "serde_json",
+ "tokio",
  "tracing-subscriber",
 ]
 

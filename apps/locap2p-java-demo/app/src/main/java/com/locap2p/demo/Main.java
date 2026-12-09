@@ -45,7 +45,7 @@ public final class Main {
         Path hostBinary = arguments.hostBinary().toAbsolutePath().normalize();
         if (!Files.isExecutable(hostBinary)) {
             System.err.println("framework host not found at " + hostBinary);
-            System.err.println("build it with: cargo build -p locap2p-host");
+            System.err.println("build it with: cargo build -p locap2p-ipc-host");
             System.exit(1);
             return;
         }
@@ -122,7 +122,7 @@ public final class Main {
 
     private static void printUsage() {
         System.err.println(
-                "usage: locap2p-demo --host-bin <path> --config <path>"
+                "usage: locap2p-java-demo --host-bin <path> --config <path>"
                         + " [--headless] [--random]");
     }
 

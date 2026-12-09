@@ -1,25 +1,32 @@
 [package]
-name = "locap2p-host"
+name = "locap2p-ipc-host"
 version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-locap2p-config = { workspace = true }
-locap2p-core = { workspace = true }
-locap2p-gossip = { workspace = true }
+locap2p-host = { workspace = true }
 locap2p-ipc = { workspace = true }
-locap2p-network = { workspace = true }
 
 anyhow = { workspace = true }
 clap = { workspace = true, features = ["derive"] }
-serde_json = { workspace = true }
 tokio = { workspace = true, features = [
     "io-util",
     "macros",
     "net",
     "rt-multi-thread",
-    "signal",
     "sync",
 ] }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true, features = ["env-filter"] }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+tempfile = { workspace = true }
+tokio = { workspace = true, features = [
+    "io-util",
+    "macros",
+    "net",
+    "rt",
+    "sync",
+    "time",
+] }

@@ -2,13 +2,21 @@
 
 ## Overview
 
-The application owns the node configuration. It loads a JSON file and passes the
-resulting configuration to the host in the initial IPC `configure` frame over
-the Unix socket. The host does not read the configuration file itself.
+The application owns the node configuration. A Rust application loads a JSON
+file and passes it to `locap2p_host::start`. An application in another language
+sends the same configuration to `locap2p-ipc-host` in the initial `configure`
+frame over the Unix socket.
 
-A complete example is committed as `config/application.example.json`. Copy it to
-`config/local.json` and fill in the endpoints printed by the bootstrap and relay
-services. Local and remote runtime configurations are ignored by Git.
+Examples live in `config/applications/`:
+
+```
+config/applications/java-demo.example.json
+config/applications/rust-demo.example.json
+```
+
+Copy an example to a `.local.json` or `.remote.json` file and fill in the
+endpoints printed by the bootstrap and relay services. Local and remote runtime
+configurations are ignored by Git.
 
 ## Fields
 
@@ -37,7 +45,9 @@ Configuration is loaded as supplied.
 
 ## Identity
 
-Identity creation, peer IDs and the identify protocol are described in
+`identity.path` is the key file path, not the key itself. The application passes
+the path in its configuration; the host loads an existing key or generates one at
+that path. Identity creation, peer IDs and the identify protocol are described in
 [identity.md](identity.md).
 
 ## Local versus remote

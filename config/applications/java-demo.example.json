@@ -1,16 +1,16 @@
 {
   "schema_version": 1,
   "application": {
-    "id": "locap2p-demo/1",
-    "session": "demo"
+    "id": "locap2p-java-demo/1",
+    "session": "java-demo"
   },
   "identity": {
-    "path": "state/demo/node.key"
+    "path": "state/java-demo/node.key"
   },
   "network": {
     "listen_addrs": [
-      "/ip4/0.0.0.0/tcp/41000",
-      "/ip4/0.0.0.0/udp/41000/quic-v1"
+      "/ip4/0.0.0.0/tcp/0",
+      "/ip4/0.0.0.0/udp/0/quic-v1"
     ],
     "request_timeout_ms": 5000,
     "enable_mdns": true

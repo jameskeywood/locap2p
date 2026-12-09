@@ -33,13 +33,14 @@ number of times events are delivered. This makes the replicated state a CRDT.
 
 ## Ownership
 
-The gossip layer owns the replicated state. The host creates locally authored
-events but does not hold or mutate the replicated set itself.
+The gossip layer owns the replicated state. The `locap2p-host` library creates
+locally authored events but does not hold or mutate the replicated set itself.
 
-Applications hand payloads to the host. The host adds the event metadata,
-computes the identifier, and passes the completed event to gossip. Gossip then
-integrates it, deduplicates it, and makes it available for synchronization with
-peers.
+Applications hand payloads to the host library, either directly from Rust or
+through `locap2p-ipc-host` from another language. The host adds the event
+metadata, computes the identifier, and passes the completed event to gossip.
+Gossip then integrates it, deduplicates it, and makes it available for
+synchronization with peers.
 
 All integration, deduplication, and answering of pull requests happens inside
 the gossip layer. Because the gossip event loop is the only reader and writer of
@@ -49,7 +50,7 @@ the event set, no shared ownership or locking is required.
 
 Local events follow this path:
 
-1. The application asks the host to publish a payload.
+1. The application asks the host library to publish a payload.
 2. The host adds the author, sequence number, and timestamp, then computes the
    event identifier.
 3. Gossip adds the event to its local set.
