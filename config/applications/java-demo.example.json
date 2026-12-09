@@ -9,8 +9,8 @@
   },
   "network": {
     "listen_addrs": [
-      "/ip4/0.0.0.0/tcp/41000",
-      "/ip4/0.0.0.0/udp/41000/quic-v1"
+      "/ip4/0.0.0.0/tcp/0",
+      "/ip4/0.0.0.0/udp/0/quic-v1"
     ],
     "request_timeout_ms": 5000,
     "enable_mdns": true

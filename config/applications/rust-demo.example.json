@@ -16,13 +16,17 @@
     "enable_mdns": true
   },
   "discovery": {
-    "bootstrap": []
+    "bootstrap": [
+      "/ip4/203.0.113.10/tcp/4002/p2p/12D3KooWReplaceWithBootstrapPeerId"
+    ]
   },
   "connectivity": {
-    "relay": [],
-    "reserve_relay": false,
+    "relay": [
+      "/ip4/203.0.113.10/tcp/4001/p2p/12D3KooWReplaceWithRelayPeerId"
+    ],
+    "reserve_relay": true,
     "prefer_direct": true,
-    "enable_dcutr": false
+    "enable_dcutr": true
   },
   "gossip": {
     "sync_interval_ms": 1000,
