@@ -22,7 +22,12 @@ java {
 }
 
 application {
+    applicationName = "locap2p-java-demo"
     mainClass = "com.locap2p.demo.Main"
+}
+
+tasks.jar {
+    archiveBaseName.set("locap2p-java-demo")
 }
 
 checkstyle {

@@ -5,5 +5,5 @@
  * For more detailed information on multi-project builds, please refer to https://docs.gradle.org/8.14.6/userguide/multi_project_builds.html in the Gradle documentation.
  */
 
-rootProject.name = "locap2p-demo"
+rootProject.name = "locap2p-java-demo"
 include("app")

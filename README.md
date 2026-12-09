@@ -34,7 +34,7 @@ flowchart TD
 		B[locap2p-host]
 	end
 	
-	subgraph Alternate application process
+	subgraph Other application process
 		C[Application code]
 		D[locap2p-ipc-host]
 		E[locap2p-host]
@@ -49,8 +49,11 @@ flowchart TD
 	D <--> E
 	E <--> F
 	F <--> G
-	
 ```
+
+Rust applications link `locap2p-host` and call it directly. Applications in other
+languages use `locap2p-ipc-host`, which exposes the same host over newline-delimited
+JSON on a Unix socket. Both paths use the same gossip and networking layers.
 
 ## Dependencies
 
@@ -77,16 +80,27 @@ config/services/bootstrap.example.toml
 config/services/relay.example.toml
 ```
 
-Use these examples to populate:
+Use these examples to populate the profile-specific files:
 ```
-config/services/bootstrap.toml
-config/services/relay.toml
+config/services/bootstrap.local.toml
+config/services/bootstrap.remote.toml
+config/services/relay.local.toml
+config/services/relay.remote.toml
+```
+
+Application configuration examples are under:
+```
+config/applications/java-demo.example.json
+config/applications/rust-demo.example.json
 ```
 
 ### Cargo
 ```sh
-cargo run -p locap2p-bootstrap -- --config config/services/bootstrap.toml
-cargo run -p locap2p-relay -- --config config/services/relay.toml
+cargo run -p locap2p-bootstrap -- --config config/services/bootstrap.local.toml
+cargo run -p locap2p-relay -- --config config/services/relay.local.toml
+
+cargo run -p locap2p-bootstrap -- --config config/services/bootstrap.remote.toml
+cargo run -p locap2p-relay -- --config config/services/relay.remote.toml
 ```
 
 ### Docker
@@ -132,14 +146,24 @@ doctl compute ssh-key list
 
 Need to populate the `deploy/.env` file. Use the `deploy/.env.example` file as reference. Put the SSH key fingerprint in `deploy/.env` as `DO_SSH_KEY`.
 
-## Running demo application
+## Running the demo applications
+
+Application configuration examples live in `config/applications/`. Copy an example to a local or remote file and fill in the endpoints printed by the bootstrap and relay services.
+
+### Java demo (IPC)
 
 ```sh
-cargo build -p locap2p-host
+cargo build -p locap2p-ipc-host
 
-./apps/demo/gradlew -p apps/demo :app:run --args="--host-bin $PWD/target/debug/locap2p-host --config $PWD/config/application.remote.json"
+./apps/locap2p-java-demo/gradlew -p apps/locap2p-java-demo :app:run --args="--host-bin $PWD/target/debug/locap2p-ipc-host --config $PWD/config/applications/java-demo.remote.json"
+```
 
-./apps/demo/gradlew -p apps/demo :app:run --args="--host-bin $PWD/target/debug/locap2p-host --config $PWD/config/application.remote.json --headless --random"
+### Rust demo (direct host)
+
+```sh
+cargo run -p locap2p-rust-demo -- --config config/applications/rust-demo.local.json
+
+cargo run -p locap2p-rust-demo -- --config config/applications/rust-demo.remote.json
 ```
 
 ## Useful resources

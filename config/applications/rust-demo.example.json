@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "application": {
+    "id": "locap2p-rust-demo/1",
+    "session": "rust-demo"
+  },
+  "identity": {
+    "path": "state/rust-demo/node.key"
+  },
+  "network": {
+    "listen_addrs": [
+      "/ip4/0.0.0.0/tcp/0",
+      "/ip4/0.0.0.0/udp/0/quic-v1"
+    ],
+    "request_timeout_ms": 5000,
+    "enable_mdns": true
+  },
+  "discovery": {
+    "bootstrap": []
+  },
+  "connectivity": {
+    "relay": [],
+    "reserve_relay": false,
+    "prefer_direct": true,
+    "enable_dcutr": false
+  },
+  "gossip": {
+    "sync_interval_ms": 1000,
+    "fanout": 2,
+    "max_events_per_response": 64,
+    "membership_ttl_ms": 10000,
+    "expiry_grace_ms": 5000,
+    "event_lifetime_ms": null
+  }
+}

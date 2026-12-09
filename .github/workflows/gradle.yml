@@ -20,7 +20,7 @@ jobs:
 
     defaults:
       run:
-        working-directory: apps/demo
+        working-directory: apps/locap2p-java-demo
 
     steps:
     - uses: actions/checkout@v4
@@ -68,5 +68,5 @@ jobs:
     - name: Generate and submit dependency graph
       uses: gradle/actions/dependency-submission@af1da67850ed9a4cedd57bfd976089dd991e2582 # v4.0.0
       with:
-        build-root-directory: apps/demo
+        build-root-directory: apps/locap2p-java-demo
 

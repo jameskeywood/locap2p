@@ -28,10 +28,10 @@ rustc-ice-*.txt
 **/build/
 
 # Application and service configuration
-config/*
-!config/application.example.json
-!config/services/bootstrap.example.toml
-!config/services/relay.example.toml
+config/applications/*
+!config/applications/*.example.json
+config/services/*
+!config/services/*.example.toml
 
 # Application state
 state/

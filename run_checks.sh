@@ -8,7 +8,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 
 cargo test --workspace
 
-./apps/demo/gradlew --project-dir apps/demo :app:check
+./apps/locap2p-java-demo/gradlew --project-dir apps/locap2p-java-demo :app:check
 
 echo
 

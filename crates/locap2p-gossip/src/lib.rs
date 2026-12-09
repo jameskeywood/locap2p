@@ -31,6 +31,6 @@ pub trait Gossip: Send {
 }
 
 /// Starts the locality-weighted gossip implementation.
-pub fn start(network: Network, config: &GossipConfig) -> Result<impl Gossip, GossipError> {
+pub fn start(network: Network, config: &GossipConfig) -> Result<impl Gossip + use<>, GossipError> {
     LocalityAntiEntropyGossip::start(network, config.clone())
 }
