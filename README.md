@@ -2,7 +2,7 @@
 
 Trust-based locality-aware framework for distributed applications.
 
-## Architecture
+## Network architecture
 
 ```mermaid
 flowchart LR
@@ -12,9 +12,44 @@ flowchart LR
 	end
 	
 	C[node]
+	D[node]
+	E[node]
+	F[node]
+	G[node]
 
 	C <--> A
 	C <--> B
+	C <--> D
+	C --> E		
+	D <--> E
+	E <--> G
+	F <--> G
+```
+
+## Framework / application architecture
+```mermaid
+flowchart TD
+	subgraph Rust application process
+		A[Application code]
+		B[locap2p-host]
+	end
+	
+	subgraph Alternate application process
+		C[Application code]
+		D[locap2p-ipc-host]
+		E[locap2p-host]
+	end
+	
+	F[locap2p-gossip]
+	G[locap2p-network]
+	
+	A <--> B
+	B <--> F
+	C <--> D
+	D <--> E
+	E <--> F
+	F <--> G
+	
 ```
 
 ## Dependencies
