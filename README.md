@@ -51,9 +51,7 @@ flowchart TD
 	F <--> G
 ```
 
-Rust applications link `locap2p-host` and call it directly. Applications in other
-languages use `locap2p-ipc-host`, which exposes the same host over newline-delimited
-JSON on a Unix socket. Both paths use the same gossip and networking layers.
+Rust applications link `locap2p-host` and call it directly. Applications in other languages use `locap2p-ipc-host`, which exposes the same host over newline-delimited JSON on a Unix socket. Both paths use the same gossip and networking layers.
 
 ## Dependencies
 
