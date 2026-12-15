@@ -63,6 +63,13 @@ public final class Protocol {
                 node.put("score", locality.score());
                 yield node;
             }
+            case ApplicationFrame.Trust trust -> {
+                ObjectNode node = MAPPER.createObjectNode();
+                node.put("type", "trust");
+                node.put("node_id", trust.nodeId());
+                node.put("score", trust.score());
+                yield node;
+            }
         };
 
         return root.toString();

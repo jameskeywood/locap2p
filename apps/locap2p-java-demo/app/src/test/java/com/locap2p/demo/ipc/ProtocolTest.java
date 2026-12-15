@@ -88,6 +88,16 @@ class ProtocolTest {
     }
 
     @Test
+    void serializesTrustFrame() throws IOException {
+        JsonNode frame = MAPPER.readTree(
+                Protocol.encode(new ApplicationFrame.Trust("peer", -0.4)));
+
+        assertEquals("trust", frame.path("type").asText());
+        assertEquals("peer", frame.path("node_id").asText());
+        assertEquals(-0.4, frame.path("score").asDouble(), 0.0);
+    }
+
+    @Test
     void serializesConfigureFrameWithSnakeCaseFields() throws IOException {
         JsonNode frame = MAPPER.readTree(
                 Protocol.encode(new ApplicationFrame.Configure(config())));

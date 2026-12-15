@@ -18,7 +18,7 @@ The baseline implementation.
 
 - Peer selection is round-robin.
 - Pull and push rotate independently through their target sets.
-- Locality scores are accepted but do not affect selection.
+- Locality and trust scores are accepted but do not affect selection.
 - Pull contacts up to `fanout` active members and candidates each sync interval.
 - Push contacts up to `fanout` active members when a local event is published.
 
@@ -30,6 +30,8 @@ Anti-entropy with locality-weighted peer selection.
 - Weight is `1 + 8 * locality_score`.
 - Pull and push maintain independent selection state.
 - Locality defaults to `0.5` for unknown peers.
+- Trust defaults to `0.0` for unknown peers and is accepted but ignored by
+  selection.
 - Total pull and push volume is unchanged; locality changes how the fixed
   number of slots is distributed between peers.
 - Equal scores reproduce round-robin selection.
@@ -40,7 +42,8 @@ Anti-entropy with locality-weighted peer selection.
 
 `start` uses `LocalityAntiEntropyGossip`. `AntiEntropyGossip` remains available
 by direct construction. Locality storage and score semantics are described in
-[locality.md](locality.md).
+[locality.md](locality.md). Trust storage and score semantics are described in
+[trust.md](trust.md).
 
 ## Membership
 

@@ -45,6 +45,7 @@ The complete runnable example is
 | `host.publish(payload).await` | Authors, locally integrates, and publishes an event |
 | `host.next_event().await` | Waits for the next event, peer join, or peer leave |
 | `host.set_locality(node_id, score)` | Supplies an application-defined peer locality score |
+| `host.set_trust(node_id, score)` | Supplies an application-defined peer trust score |
 
 `publish` returns the authored event after local integration. It is not a
 delivery acknowledgement; remote events arrive through `next_event`.

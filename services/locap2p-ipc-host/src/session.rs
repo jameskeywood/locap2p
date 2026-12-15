@@ -86,6 +86,10 @@ where
                         debug!(%node_id, score, "updated locality score");
                         host.set_locality(node_id, score);
                     }
+                    Ok(Some(ApplicationFrame::Trust { node_id, score })) => {
+                        debug!(%node_id, score, "updated trust score");
+                        host.set_trust(node_id, score);
+                    }
                     Ok(Some(ApplicationFrame::Publish { payload })) => {
                         match host.publish(payload).await {
                             Ok(event) => {
@@ -261,6 +265,14 @@ mod tests {
             &ApplicationFrame::Locality {
                 node_id: NodeId::from("peer"),
                 score: 0.8,
+            },
+        )
+        .await;
+        write(
+            &mut writer,
+            &ApplicationFrame::Trust {
+                node_id: NodeId::from("peer"),
+                score: -0.4,
             },
         )
         .await;

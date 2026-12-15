@@ -8,6 +8,7 @@ locap2p-config = { workspace = true }
 locap2p-core = { workspace = true }
 locap2p-gossip = { workspace = true }
 locap2p-network = { workspace = true }
+locap2p-scores = { workspace = true }
 
 serde_json = { workspace = true }
 thiserror = { workspace = true }

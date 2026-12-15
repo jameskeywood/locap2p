@@ -11,8 +11,9 @@ Locality is an application-defined relevance score between two nodes.
   not validate them.
 - Scores are removed when a peer leaves.
 
-Scores are stored in the framework's `locap2p-locality` crate. Applications
-update them with the IPC `locality` frame described in [ipc.md](ipc.md).
+Scores are stored in the framework's `locap2p-scores` crate. Applications
+update them with the IPC `locality` frame described in [ipc.md](ipc.md). Trust
+uses the same storage crate; see [trust.md](trust.md).
 
 `LocalityAntiEntropyGossip` maps a score to a peer-selection weight:
 

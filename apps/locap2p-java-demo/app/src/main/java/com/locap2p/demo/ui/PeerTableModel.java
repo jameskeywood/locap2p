@@ -7,13 +7,14 @@ import java.util.Map;
 import javax.swing.table.AbstractTableModel;
 
 import com.locap2p.demo.model.player.Player;
+import com.locap2p.demo.score.PeerMetric;
 
 /**
  * Table model listing known peer players.
  */
 public final class PeerTableModel extends AbstractTableModel {
     private static final String[] COLUMNS = {
-        "Peer", "X", "Y", "Seq", "Distance", "Locality", "Age"
+        "Peer", "X", "Y", "Seq", "Distance", "Locality", "Trust", "Age"
     };
     private static final int COLUMN_PEER = 0;
     private static final int COLUMN_X = 1;
@@ -21,22 +22,23 @@ public final class PeerTableModel extends AbstractTableModel {
     private static final int COLUMN_SEQ = 3;
     private static final int COLUMN_DISTANCE = 4;
     private static final int COLUMN_LOCALITY = 5;
-    private static final int COLUMN_AGE = 6;
+    private static final int COLUMN_TRUST = 6;
+    private static final int COLUMN_AGE = 7;
     private static final long MILLIS_PER_SECOND = 1_000L;
     private static final double MILLIS_PER_SECOND_DOUBLE = 1_000.0;
 
     private Player localPlayer;
     private List<Player> peerPlayers = List.of();
-    private Map<String, Double> localityScores = Map.of();
+    private Map<PeerMetric, Map<String, Double>> scores = Map.of();
 
     public void setPlayers(
             Player localPlayer,
             List<Player> peerPlayers,
-            Map<String, Double> localityScores) {
+            Map<PeerMetric, Map<String, Double>> scores) {
 
         this.localPlayer = localPlayer;
         this.peerPlayers = List.copyOf(peerPlayers);
-        this.localityScores = Map.copyOf(localityScores);
+        this.scores = Map.copyOf(scores);
         fireTableDataChanged();
     }
 
@@ -65,7 +67,8 @@ public final class PeerTableModel extends AbstractTableModel {
             case COLUMN_Y -> Integer.toString(peerPlayer.position().y());
             case COLUMN_SEQ -> Long.toString(peerPlayer.seq());
             case COLUMN_DISTANCE -> formatDistance(peerPlayer);
-            case COLUMN_LOCALITY -> formatLocality(peerPlayer);
+            case COLUMN_LOCALITY -> formatScore(PeerMetric.LOCALITY, peerPlayer);
+            case COLUMN_TRUST -> formatScore(PeerMetric.TRUST, peerPlayer);
             case COLUMN_AGE -> formatAge(peerPlayer.ageMillis(System.nanoTime()));
             default -> "";
         };
@@ -80,8 +83,9 @@ public final class PeerTableModel extends AbstractTableModel {
         return String.format(Locale.ROOT, "%.1f", distance);
     }
 
-    private String formatLocality(Player peerPlayer) {
-        Double score = localityScores.get(peerPlayer.nodeId());
+    private String formatScore(PeerMetric metric, Player peerPlayer) {
+        Map<String, Double> metricScores = scores.getOrDefault(metric, Map.of());
+        Double score = metricScores.get(peerPlayer.nodeId());
         return score == null
                 ? "-"
                 : String.format(Locale.ROOT, "%.2f", score);

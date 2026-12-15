@@ -4,7 +4,6 @@ import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.GraphicsEnvironment;
 import java.util.List;
-import java.util.Map;
 
 import javax.swing.BorderFactory;
 import javax.swing.JFrame;
@@ -95,7 +94,6 @@ public final class InspectorWindow {
     private void refresh() {
         Player localPlayer = state.localPlayer();
         List<Player> peerPlayers = state.peerPlayers();
-        Map<String, Double> localityScores = state.localityScores();
 
         summary.setText(String.format(
                 "node %s   session %s   localPlayer (%d, %d)   players %d   members %d",
@@ -106,6 +104,6 @@ public final class InspectorWindow {
                 peerPlayers.size(),
                 state.memberCount()));
 
-        tableModel.setPlayers(localPlayer, peerPlayers, localityScores);
+        tableModel.setPlayers(localPlayer, peerPlayers, state.scoreSnapshot());
     }
 }

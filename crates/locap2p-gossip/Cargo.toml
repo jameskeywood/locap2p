@@ -6,8 +6,8 @@ edition = "2024"
 [dependencies]
 locap2p-config = { workspace = true }
 locap2p-core = { workspace = true }
-locap2p-locality = { workspace = true }
 locap2p-network = { workspace = true }
+locap2p-scores = { workspace = true }
 
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }

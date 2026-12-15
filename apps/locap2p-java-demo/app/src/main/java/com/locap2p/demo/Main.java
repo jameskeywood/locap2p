@@ -14,11 +14,11 @@ import com.locap2p.demo.ipc.Protocol;
 import com.locap2p.demo.model.config.FrameworkConfig;
 import com.locap2p.demo.model.ipc.FrameworkEvent;
 import com.locap2p.demo.model.ipc.FrameworkFrame;
-import com.locap2p.demo.model.locality.LocalityEvent;
 import com.locap2p.demo.model.player.Direction;
 import com.locap2p.demo.model.player.Player;
 import com.locap2p.demo.model.player.Position;
 import com.locap2p.demo.model.player.PositionEvent;
+import com.locap2p.demo.model.score.PeerScoreUpdate;
 import com.locap2p.demo.run.RandomWalker;
 import com.locap2p.demo.ui.GameWindow;
 import com.locap2p.demo.ui.InspectorWindow;
@@ -225,7 +225,7 @@ public final class Main {
                         event.position().y());
             }
 
-            sendLocalityUpdates(client, state);
+            sendScoreUpdates(client, state);
         } catch (IOException | IllegalArgumentException error) {
             System.err.printf(
                     "ignored malformed event from %s: %s%n",
@@ -234,12 +234,15 @@ public final class Main {
         }
     }
 
-    private static void sendLocalityUpdates(FrameworkClient client, ApplicationState state) {
-        for (LocalityEvent update : state.drainLocalityUpdates()) {
+    private static void sendScoreUpdates(FrameworkClient client, ApplicationState state) {
+        for (PeerScoreUpdate update : state.drainScoreUpdates()) {
             try {
-                client.setLocality(update.peerId(), update.score());
+                client.setScore(update.metric(), update.peerId(), update.score());
             } catch (IOException error) {
-                System.err.printf("locality update failed: %s%n", error.getMessage());
+                System.err.printf(
+                        "%s update failed: %s%n",
+                        update.metric().name().toLowerCase(Locale.ROOT),
+                        error.getMessage());
             }
         }
     }

@@ -9,6 +9,7 @@ import java.util.function.Consumer;
 import com.locap2p.demo.model.config.FrameworkConfig;
 import com.locap2p.demo.model.ipc.ApplicationFrame;
 import com.locap2p.demo.model.ipc.FrameworkFrame;
+import com.locap2p.demo.score.PeerMetric;
 
 /**
  * Manages the framework host process and its IPC connection.
@@ -87,8 +88,15 @@ public final class FrameworkClient implements AutoCloseable {
         socket.writeLine(Protocol.encode(new ApplicationFrame.Publish(payload)));
     }
 
-    public synchronized void setLocality(String nodeId, double score) throws IOException {
-        socket.writeLine(Protocol.encode(new ApplicationFrame.Locality(nodeId, score)));
+    public synchronized void setScore(PeerMetric metric, String nodeId, double score)
+            throws IOException {
+
+        ApplicationFrame frame = switch (metric) {
+            case LOCALITY -> new ApplicationFrame.Locality(nodeId, score);
+            case TRUST -> new ApplicationFrame.Trust(nodeId, score);
+        };
+
+        socket.writeLine(Protocol.encode(frame));
     }
 
     @Override

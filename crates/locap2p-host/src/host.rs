@@ -1,5 +1,6 @@
 use locap2p_core::{Event, NodeId};
 use locap2p_gossip::{Gossip, GossipEvent};
+use locap2p_scores::PeerMetric;
 use serde_json::Value;
 
 use crate::{author::EventAuthor, error::HostError, event::HostEvent};
@@ -44,7 +45,14 @@ impl<G: Gossip> Host<G> {
 
     /// Applies an application-provided locality score for a peer.
     pub fn set_locality(&mut self, node_id: NodeId, score: f64) {
-        self.gossip.set_locality(node_id, score);
+        self.gossip
+            .set_peer_score(PeerMetric::Locality, node_id, score);
+    }
+
+    /// Applies an application-provided trust score for a peer.
+    pub fn set_trust(&mut self, node_id: NodeId, score: f64) {
+        self.gossip
+            .set_peer_score(PeerMetric::Trust, node_id, score);
     }
 }
 
@@ -61,7 +69,7 @@ mod tests {
     struct FakeGossip {
         published: Vec<Event>,
         events: VecDeque<GossipEvent>,
-        localities: Vec<(NodeId, f64)>,
+        peer_scores: Vec<(PeerMetric, NodeId, f64)>,
     }
 
     impl Gossip for FakeGossip {
@@ -74,8 +82,8 @@ mod tests {
             self.events.pop_front()
         }
 
-        fn set_locality(&mut self, node_id: NodeId, score: f64) {
-            self.localities.push((node_id, score));
+        fn set_peer_score(&mut self, metric: PeerMetric, node_id: NodeId, score: f64) {
+            self.peer_scores.push((metric, node_id, score));
         }
     }
 
@@ -121,6 +129,22 @@ mod tests {
 
         host.set_locality(peer.clone(), 0.8);
 
-        assert_eq!(host.gossip.localities, vec![(peer, 0.8)]);
+        assert_eq!(
+            host.gossip.peer_scores,
+            vec![(PeerMetric::Locality, peer, 0.8)]
+        );
+    }
+
+    #[tokio::test]
+    async fn set_trust_is_forwarded() {
+        let mut host = Host::new(NodeId::from("node-a"), FakeGossip::default());
+        let peer = NodeId::from("node-b");
+
+        host.set_trust(peer.clone(), -0.4);
+
+        assert_eq!(
+            host.gossip.peer_scores,
+            vec![(PeerMetric::Trust, peer, -0.4)]
+        );
     }
 }

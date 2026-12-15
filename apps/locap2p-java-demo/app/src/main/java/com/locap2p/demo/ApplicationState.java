@@ -10,11 +10,12 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Set;
 
-import com.locap2p.demo.locality.LocalityTracker;
-import com.locap2p.demo.model.locality.LocalityEvent;
 import com.locap2p.demo.model.player.Player;
 import com.locap2p.demo.model.player.Position;
 import com.locap2p.demo.model.player.PositionEvent;
+import com.locap2p.demo.model.score.PeerScoreUpdate;
+import com.locap2p.demo.score.PeerMetric;
+import com.locap2p.demo.score.PeerScores;
 
 /**
  * Holds the local player, peer players, and membership known to the application.
@@ -27,8 +28,8 @@ public final class ApplicationState {
 
     private final Map<String, Player> peerPlayers = new HashMap<>();
     private final Set<String> members = new HashSet<>();
-    private final LocalityTracker locality = new LocalityTracker();
-    private final Deque<LocalityEvent> pendingLocalityUpdates = new ArrayDeque<>();
+    private final PeerScores scores = new PeerScores();
+    private final Deque<PeerScoreUpdate> pendingScoreUpdates = new ArrayDeque<>();
 
     public ApplicationState(String localNodeId, Position initialPosition) {
         this.localNodeId = localNodeId;
@@ -58,17 +59,17 @@ public final class ApplicationState {
         return members.size();
     }
 
-    public synchronized OptionalDouble localityScore(String nodeId) {
-        return locality.score(nodeId);
+    public synchronized OptionalDouble score(PeerMetric metric, String nodeId) {
+        return scores.score(metric, nodeId);
     }
 
-    public synchronized Map<String, Double> localityScores() {
-        return locality.snapshot();
+    public synchronized Map<PeerMetric, Map<String, Double>> scoreSnapshot() {
+        return scores.snapshot();
     }
 
-    public synchronized List<LocalityEvent> drainLocalityUpdates() {
-        List<LocalityEvent> updates = List.copyOf(pendingLocalityUpdates);
-        pendingLocalityUpdates.clear();
+    public synchronized List<PeerScoreUpdate> drainScoreUpdates() {
+        List<PeerScoreUpdate> updates = List.copyOf(pendingScoreUpdates);
+        pendingScoreUpdates.clear();
         return updates;
     }
 
@@ -89,8 +90,8 @@ public final class ApplicationState {
 
         members.remove(nodeId);
         peerPlayers.remove(nodeId);
-        locality.peerPlayerLeft(nodeId);
-        pendingLocalityUpdates.removeIf(event -> event.peerId().equals(nodeId));
+        scores.peerPlayerLeft(nodeId);
+        pendingScoreUpdates.removeIf(update -> update.peerId().equals(nodeId));
     }
 
     public synchronized boolean apply(PositionEvent event) {
@@ -102,8 +103,8 @@ public final class ApplicationState {
             }
 
             localPlayer = localPlayer.updated(event, nowNanos);
-            pendingLocalityUpdates.addAll(
-                    locality.localPlayerMoved(localPlayer.position(), peerPlayers.values()));
+            pendingScoreUpdates.addAll(
+                    scores.onLocalPlayerMoved(localPlayer, peerPlayers.values()));
             return true;
         }
 
@@ -117,8 +118,8 @@ public final class ApplicationState {
                 : currentPeerPlayer.updated(event, nowNanos);
         peerPlayers.put(event.author(), updatedPeerPlayer);
         members.add(event.author());
-        pendingLocalityUpdates.addAll(
-                locality.peerPlayerMoved(localPlayer.position(), updatedPeerPlayer));
+        pendingScoreUpdates.addAll(
+                scores.onPeerPlayerMoved(localPlayer, updatedPeerPlayer));
         return true;
     }
 }

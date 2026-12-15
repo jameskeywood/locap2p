@@ -14,4 +14,7 @@ public sealed interface ApplicationFrame {
 
     record Locality(String nodeId, double score) implements ApplicationFrame {
     }
+
+    record Trust(String nodeId, double score) implements ApplicationFrame {
+    }
 }
