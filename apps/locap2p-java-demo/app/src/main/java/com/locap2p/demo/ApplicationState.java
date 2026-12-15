@@ -119,7 +119,10 @@ public final class ApplicationState {
         peerPlayers.put(event.author(), updatedPeerPlayer);
         members.add(event.author());
         pendingScoreUpdates.addAll(
-                scores.onPeerPlayerMoved(localPlayer, updatedPeerPlayer));
+                scores.onPeerPlayerMoved(
+                        localPlayer,
+                        currentPeerPlayer,
+                        updatedPeerPlayer));
         return true;
     }
 }

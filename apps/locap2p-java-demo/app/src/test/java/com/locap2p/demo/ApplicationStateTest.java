@@ -22,7 +22,7 @@ class ApplicationStateTest {
     private static final String LOCAL_NODE = "local";
 
     @Test
-    void startsWithLocalPlayer() {
+    void testStartsWithLocalPlayer() {
         ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
 
         Player localPlayer = state.localPlayer();
@@ -33,7 +33,7 @@ class ApplicationStateTest {
     }
 
     @Test
-    void appliesNewerLocalEvents() {
+    void testAppliesNewerLocalEvents() {
         ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
 
         assertTrue(state.apply(
@@ -44,7 +44,7 @@ class ApplicationStateTest {
     }
 
     @Test
-    void tracksRemotePlayersIndependently() {
+    void testTracksRemotePlayersIndependently() {
         ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
 
         assertTrue(state.apply(
@@ -58,7 +58,7 @@ class ApplicationStateTest {
     }
 
     @Test
-    void peerPlayersExposeTheirOwnState() {
+    void testPeerPlayersExposeTheirOwnState() {
         ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
         state.apply(new PositionEvent("peer", new Position(3, 4), 7));
 
@@ -74,7 +74,7 @@ class ApplicationStateTest {
     }
 
     @Test
-    void peerPlayersAreOrderedByNodeId() {
+    void testPeerPlayersAreOrderedByNodeId() {
         ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
         state.apply(new PositionEvent("peer-b", new Position(0, 0), 1));
         state.apply(new PositionEvent("peer-a", new Position(0, 0), 1));
@@ -85,7 +85,7 @@ class ApplicationStateTest {
     }
 
     @Test
-    void joinedPeerPlayerWithoutPositionIsOnlyAMember() {
+    void testJoinedPeerPlayerWithoutPositionIsOnlyAMember() {
         ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
         state.peerPlayerJoined("peer");
 
@@ -95,7 +95,7 @@ class ApplicationStateTest {
     }
 
     @Test
-    void leavingPeerPlayerIsRemovedFromState() {
+    void testLeavingPeerPlayerIsRemovedFromState() {
         ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
         state.peerPlayerJoined("peer");
         state.apply(new PositionEvent("peer", new Position(1, 1), 1));
@@ -110,7 +110,7 @@ class ApplicationStateTest {
     }
 
     @Test
-    void tracksScoresForKnownPeerPlayersOnly() {
+    void testTracksScoresForKnownPeerPlayersOnly() {
         ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
         state.peerPlayerJoined("unknown");
         state.apply(new PositionEvent("peer", new Position(2, 0), 1));
@@ -128,7 +128,7 @@ class ApplicationStateTest {
     }
 
     @Test
-    void localPlayerMoveRecalculatesPeerLocalityOnly() {
+    void testLocalPlayerMoveRecalculatesPeerLocalityOnly() {
         ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
         state.apply(new PositionEvent("peer", new Position(2, 0), 1));
         state.drainScoreUpdates();
@@ -149,7 +149,7 @@ class ApplicationStateTest {
     }
 
     @Test
-    void peerMoveUpdatesLocalityAndTrust() {
+    void testPeerMoveUpdatesLocalityAndTrust() {
         ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
 
         state.apply(new PositionEvent("peer", new Position(2, 0), 1));
@@ -162,7 +162,46 @@ class ApplicationStateTest {
     }
 
     @Test
-    void scoreSnapshotGroupsScoresByMetric() {
+    void testPeerMoveRewardsValidMovement() {
+        ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
+        state.apply(new PositionEvent("peer", new Position(0, 0), 1));
+
+        state.apply(new PositionEvent("peer", new Position(1, 0), 2));
+
+        assertEquals(
+                1.0 / 3.0,
+                state.score(PeerMetric.TRUST, "peer").orElseThrow(),
+                1e-9);
+    }
+
+    @Test
+    void testPeerMovePenalisesImpossibleMovement() {
+        ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
+        state.apply(new PositionEvent("peer", new Position(0, 0), 1));
+
+        state.apply(new PositionEvent("peer", new Position(2, 0), 2));
+
+        assertEquals(
+                -1.0 / 3.0,
+                state.score(PeerMetric.TRUST, "peer").orElseThrow(),
+                1e-9);
+    }
+
+    @Test
+    void testSequenceGapDoesNotPenaliseTrust() {
+        ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
+        state.apply(new PositionEvent("peer", new Position(0, 0), 1));
+
+        state.apply(new PositionEvent("peer", new Position(2, 0), 5));
+
+        assertEquals(
+                0.0,
+                state.score(PeerMetric.TRUST, "peer").orElseThrow(),
+                1e-9);
+    }
+
+    @Test
+    void testScoreSnapshotGroupsScoresByMetric() {
         ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
         state.apply(new PositionEvent("peer", new Position(2, 0), 1));
 
@@ -173,7 +212,7 @@ class ApplicationStateTest {
     }
 
     @Test
-    void leavingPeerPlayerRemovesScores() {
+    void testLeavingPeerPlayerRemovesScores() {
         ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
         state.apply(new PositionEvent("peer", new Position(2, 0), 1));
 
@@ -184,7 +223,7 @@ class ApplicationStateTest {
     }
 
     @Test
-    void peerMoveQueuesScoreUpdateOnce() {
+    void testPeerMoveQueuesScoreUpdateOnce() {
         ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
         state.apply(new PositionEvent("peer", new Position(2, 0), 1));
         state.drainScoreUpdates();
@@ -195,7 +234,7 @@ class ApplicationStateTest {
     }
 
     @Test
-    void localMoveQueuesLocalityUpdatesForEveryPeerPlayer() {
+    void testLocalMoveQueuesLocalityUpdatesForEveryPeerPlayer() {
         ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
         state.apply(new PositionEvent("first", new Position(2, 0), 1));
         state.apply(new PositionEvent("second", new Position(4, 0), 1));
@@ -216,7 +255,7 @@ class ApplicationStateTest {
     }
 
     @Test
-    void leavingPeerPlayerDropsPendingScoreUpdate() {
+    void testLeavingPeerPlayerDropsPendingScoreUpdate() {
         ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
         state.apply(new PositionEvent("peer", new Position(2, 0), 1));
 

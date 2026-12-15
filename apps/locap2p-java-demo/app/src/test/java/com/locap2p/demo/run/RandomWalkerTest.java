@@ -21,7 +21,7 @@ class RandomWalkerTest {
     private static final Duration FAST_STEP = Duration.ofMillis(1);
 
     @Test
-    void movesExactlyOneCellPerStep() {
+    void testMovesExactlyOneCellPerStep() {
         AtomicInteger ignored = new AtomicInteger();
         RandomWalker walker = new RandomWalker(
                 position -> ignored.incrementAndGet(),
@@ -44,7 +44,7 @@ class RandomWalkerTest {
     }
 
     @Test
-    void runPublishesUntilInterrupted() throws InterruptedException {
+    void testRunPublishesUntilInterrupted() throws InterruptedException {
         CountDownLatch published = new CountDownLatch(3);
         RandomWalker walker = new RandomWalker(
                 position -> published.countDown(),
@@ -63,7 +63,7 @@ class RandomWalkerTest {
     }
 
     @Test
-    void runStopsWhenPublishingFails() {
+    void testRunStopsWhenPublishingFails() {
         RandomWalker walker = new RandomWalker(
                 position -> {
                     throw new IOException("host is gone");

@@ -17,7 +17,7 @@ class PeerScoreTrackerTest {
     private static final Position ORIGIN = new Position(0, 0);
 
     @Test
-    void hasNoScoreForUnknownPeerPlayer() {
+    void testHasNoScoreForUnknownPeerPlayer() {
         PeerScoreTracker tracker = localityTracker();
 
         assertTrue(tracker.score("peer").isEmpty());
@@ -25,7 +25,7 @@ class PeerScoreTrackerTest {
     }
 
     @Test
-    void evaluateStoresOnlyThatPeerPlayersScore() {
+    void testEvaluateStoresOnlyThatPeerPlayersScore() {
         PeerScoreTracker tracker = localityTracker();
         Player first = player("first", new Position(2, 0));
         Player second = player("second", new Position(4, 0));
@@ -42,7 +42,7 @@ class PeerScoreTrackerTest {
     }
 
     @Test
-    void evaluateReturnsChangedScore() {
+    void testEvaluateReturnsChangedScore() {
         PeerScoreTracker tracker = localityTracker();
         Player peerPlayer = player("peer", new Position(2, 0));
 
@@ -59,7 +59,7 @@ class PeerScoreTrackerTest {
     }
 
     @Test
-    void evaluateAllReturnsChangedScores() {
+    void testEvaluateAllReturnsChangedScores() {
         PeerScoreTracker tracker = localityTracker();
         Player first = player("first", new Position(2, 0));
         Player second = player("second", new Position(4, 0));
@@ -78,7 +78,7 @@ class PeerScoreTrackerTest {
     }
 
     @Test
-    void evaluateAllRecalculatesEveryPeerPlayer() {
+    void testEvaluateAllRecalculatesEveryPeerPlayer() {
         PeerScoreTracker tracker = localityTracker();
         Player first = player("first", new Position(2, 0));
         Player second = player("second", new Position(4, 0));
@@ -97,7 +97,7 @@ class PeerScoreTrackerTest {
     }
 
     @Test
-    void unchangedScoreDoesNotEmitUpdate() {
+    void testUnchangedScoreDoesNotEmitUpdate() {
         PeerScoreTracker tracker = localityTracker();
         Player localPlayer = player("local", ORIGIN);
         Player peerPlayer = player("peer", new Position(2, 0));
@@ -107,7 +107,7 @@ class PeerScoreTrackerTest {
     }
 
     @Test
-    void peerPlayerLeftRemovesScore() {
+    void testPeerPlayerLeftRemovesScore() {
         PeerScoreTracker tracker = localityTracker();
         Player peerPlayer = player("peer", new Position(2, 0));
         tracker.evaluate(player("local", ORIGIN), peerPlayer);

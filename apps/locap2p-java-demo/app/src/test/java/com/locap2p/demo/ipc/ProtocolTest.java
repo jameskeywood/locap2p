@@ -23,7 +23,7 @@ class ProtocolTest {
     private static final ObjectMapper MAPPER = Json.mapper();
 
     @Test
-    void parsesEventFrame() throws IOException {
+    void testParsesEventFrame() throws IOException {
         String line = """
                 {
                   "type": "event",
@@ -50,7 +50,7 @@ class ProtocolTest {
     }
 
     @Test
-    void parsesPeerFrames() throws IOException {
+    void testParsesPeerFrames() throws IOException {
         FrameworkFrame joined = Protocol.parseFrameworkFrame(
                 "{\"type\":\"peer_joined\",\"node_id\":\"peer\"}");
         FrameworkFrame left = Protocol.parseFrameworkFrame(
@@ -61,14 +61,14 @@ class ProtocolTest {
     }
 
     @Test
-    void rejectsUnknownFrameType() {
+    void testRejectsUnknownFrameType() {
         assertThrows(
                 IllegalArgumentException.class,
                 () -> Protocol.parseFrameworkFrame("{\"type\":\"unknown\"}"));
     }
 
     @Test
-    void serializesPublishFrame() throws IOException {
+    void testSerializesPublishFrame() throws IOException {
         JsonNode frame = MAPPER.readTree(
                 Protocol.encode(new ApplicationFrame.Publish(new Position(1, 2))));
 
@@ -78,7 +78,7 @@ class ProtocolTest {
     }
 
     @Test
-    void serializesLocalityFrame() throws IOException {
+    void testSerializesLocalityFrame() throws IOException {
         JsonNode frame = MAPPER.readTree(
                 Protocol.encode(new ApplicationFrame.Locality("peer", 0.82)));
 
@@ -88,7 +88,7 @@ class ProtocolTest {
     }
 
     @Test
-    void serializesTrustFrame() throws IOException {
+    void testSerializesTrustFrame() throws IOException {
         JsonNode frame = MAPPER.readTree(
                 Protocol.encode(new ApplicationFrame.Trust("peer", -0.4)));
 
@@ -98,7 +98,7 @@ class ProtocolTest {
     }
 
     @Test
-    void serializesConfigureFrameWithSnakeCaseFields() throws IOException {
+    void testSerializesConfigureFrameWithSnakeCaseFields() throws IOException {
         JsonNode frame = MAPPER.readTree(
                 Protocol.encode(new ApplicationFrame.Configure(config())));
 

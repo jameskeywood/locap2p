@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 
 class MainTest {
     @Test
-    void parsesHeadlessAndRandomIndependently() {
+    void testParsesHeadlessAndRandomIndependently() {
         Main.Arguments headless = parse("--headless");
         assertTrue(headless.headless());
         assertFalse(headless.random());
@@ -23,7 +23,7 @@ class MainTest {
     }
 
     @Test
-    void rejectsUnknownOrIncompleteArguments() {
+    void testRejectsUnknownOrIncompleteArguments() {
         assertNull(Main.parseArguments(new String[] {"--random"}));
         assertNull(Main.parseArguments(new String[] {
             "--host-bin", "host", "--config", "config", "--unknown"

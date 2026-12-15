@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test;
 
 class PositionTest {
     @Test
-    void movesInEachDirection() {
+    void testMovesInEachDirection() {
         Position origin = new Position(0, 0);
 
         assertEquals(new Position(0, 1), origin.movedBy(Direction.UP));
@@ -16,7 +16,7 @@ class PositionTest {
     }
 
     @Test
-    void computesDistanceToAnotherPosition() {
+    void testComputesDistanceToAnotherPosition() {
         Position origin = new Position(0, 0);
 
         assertEquals(0.0, origin.distanceTo(new Position(0, 0)), 1e-9);

@@ -13,7 +13,7 @@ import com.locap2p.demo.score.PeerMetric;
 
 class PeerTableModelTest {
     @Test
-    void showsLocalityAndTrustForEachPeerPlayer() {
+    void testShowsLocalityAndTrustForEachPeerPlayer() {
         PeerTableModel model = new PeerTableModel();
         Player localPlayer = new Player("local", new Position(0, 0), 0, 0);
         Player peerPlayer = new Player("peer", new Position(3, 4), 1, 0);
@@ -33,7 +33,7 @@ class PeerTableModelTest {
     }
 
     @Test
-    void showsMissingScoreAsDash() {
+    void testShowsMissingScoreAsDash() {
         PeerTableModel model = new PeerTableModel();
         Player localPlayer = new Player("local", new Position(0, 0), 0, 0);
         Player peerPlayer = new Player("peer", new Position(3, 4), 1, 0);

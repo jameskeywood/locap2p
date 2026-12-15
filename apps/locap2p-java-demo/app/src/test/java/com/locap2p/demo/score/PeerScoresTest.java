@@ -14,11 +14,13 @@ import com.locap2p.demo.model.player.Position;
 class PeerScoresTest {
     private static final Player LOCAL_PLAYER =
             new Player("local", new Position(0, 0), 1, 0);
+    private static final Player PREVIOUS_PEER_PLAYER =
+            new Player("peer", new Position(0, 0), 1, 0);
     private static final Player PEER_PLAYER =
-            new Player("peer", new Position(1, 0), 1, 0);
+            new Player("peer", new Position(1, 0), 2, 0);
 
     @Test
-    void localPlayerMoveEvaluatesOnlyLocality() {
+    void testLocalPlayerMoveEvaluatesOnlyLocality() {
         AtomicInteger localityCalls = new AtomicInteger();
         AtomicInteger trustCalls = new AtomicInteger();
         PeerScores scores = scores(localityCalls, trustCalls);
@@ -30,21 +32,21 @@ class PeerScoresTest {
     }
 
     @Test
-    void peerPlayerMoveEvaluatesEveryMetric() {
+    void testPeerPlayerMoveEvaluatesEveryMetric() {
         AtomicInteger localityCalls = new AtomicInteger();
         AtomicInteger trustCalls = new AtomicInteger();
         PeerScores scores = scores(localityCalls, trustCalls);
 
-        scores.onPeerPlayerMoved(LOCAL_PLAYER, PEER_PLAYER);
+        scores.onPeerPlayerMoved(LOCAL_PLAYER, PREVIOUS_PEER_PLAYER, PEER_PLAYER);
 
         assertEquals(1, localityCalls.get());
         assertEquals(1, trustCalls.get());
     }
 
     @Test
-    void peerPlayerLeftClearsEveryMetric() {
+    void testPeerPlayerLeftClearsEveryMetric() {
         PeerScores scores = scores(new AtomicInteger(), new AtomicInteger());
-        scores.onPeerPlayerMoved(LOCAL_PLAYER, PEER_PLAYER);
+        scores.onPeerPlayerMoved(LOCAL_PLAYER, PREVIOUS_PEER_PLAYER, PEER_PLAYER);
 
         scores.peerPlayerLeft("peer");
 

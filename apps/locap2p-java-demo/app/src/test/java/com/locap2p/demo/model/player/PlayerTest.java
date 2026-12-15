@@ -10,7 +10,7 @@ class PlayerTest {
     private static final String NODE = "node";
 
     @Test
-    void acceptsOnlyNewerEvents() {
+    void testAcceptsOnlyNewerEvents() {
         Player player = new Player(NODE, new Position(0, 0), 3, 0);
 
         assertTrue(player.accepts(new PositionEvent(NODE, new Position(1, 1), 4)));
@@ -19,7 +19,7 @@ class PlayerTest {
     }
 
     @Test
-    void updateReplacesPositionSequenceAndObservationTime() {
+    void testUpdateReplacesPositionSequenceAndObservationTime() {
         Player player = new Player(NODE, new Position(0, 0), 1, 10);
 
         Player updated = player.updated(
@@ -33,14 +33,14 @@ class PlayerTest {
     }
 
     @Test
-    void ageIsMeasuredFromObservationTime() {
+    void testAgeIsMeasuredFromObservationTime() {
         Player player = new Player(NODE, new Position(0, 0), 1, 1_000_000_000L);
 
         assertEquals(500, player.ageMillis(1_500_000_000L));
     }
 
     @Test
-    void ageNeverGoesNegative() {
+    void testAgeNeverGoesNegative() {
         Player player = new Player(NODE, new Position(0, 0), 1, 1_000_000_000L);
 
         assertEquals(0, player.ageMillis(0));

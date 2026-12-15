@@ -11,7 +11,7 @@ import java.util.OptionalDouble;
 import com.locap2p.demo.locality.LocalityScore;
 import com.locap2p.demo.model.player.Player;
 import com.locap2p.demo.model.score.PeerScoreUpdate;
-import com.locap2p.demo.trust.TrustScore;
+import com.locap2p.demo.trust.TrustModel;
 
 /**
  * Holds every application-defined peer score.
@@ -20,24 +20,23 @@ import com.locap2p.demo.trust.TrustScore;
  * event.
  */
 public final class PeerScores {
+    private final TrustModel trust = new TrustModel();
     private final Map<PeerMetric, PeerScoreTracker> trackers =
             new EnumMap<>(PeerMetric.class);
 
     public PeerScores() {
-        this(
-                new PeerScoreTracker(
-                        PeerMetric.LOCALITY,
-                        (localPlayer, peerPlayer) -> LocalityScore.between(
-                                localPlayer.position(),
-                                peerPlayer.position())),
-                new PeerScoreTracker(
-                        PeerMetric.TRUST,
-                        TrustScore::between));
+        trackers.put(PeerMetric.LOCALITY, new PeerScoreTracker(
+                PeerMetric.LOCALITY,
+                (localPlayer, peerPlayer) -> LocalityScore.between(
+                        localPlayer.position(),
+                        peerPlayer.position())));
+
+        trackers.put(PeerMetric.TRUST, new PeerScoreTracker(PeerMetric.TRUST, trust));
     }
 
-    PeerScores(PeerScoreTracker locality, PeerScoreTracker trust) {
+    PeerScores(PeerScoreTracker locality, PeerScoreTracker trustTracker) {
         trackers.put(PeerMetric.LOCALITY, Objects.requireNonNull(locality, "locality"));
-        trackers.put(PeerMetric.TRUST, Objects.requireNonNull(trust, "trust"));
+        trackers.put(PeerMetric.TRUST, Objects.requireNonNull(trustTracker, "trust"));
     }
 
     /**
@@ -55,7 +54,10 @@ public final class PeerScores {
      */
     public List<PeerScoreUpdate> onPeerPlayerMoved(
             Player localPlayer,
+            Player previousPeerPlayer,
             Player peerPlayer) {
+
+        trust.observe(previousPeerPlayer, peerPlayer);
 
         List<PeerScoreUpdate> updates = new ArrayList<>();
         updates.addAll(tracker(PeerMetric.LOCALITY).evaluate(localPlayer, peerPlayer));
@@ -64,6 +66,7 @@ public final class PeerScores {
     }
 
     public void peerPlayerLeft(String nodeId) {
+        trust.peerLeft(nodeId);
         trackers.values().forEach(tracker -> tracker.peerPlayerLeft(nodeId));
     }
 
