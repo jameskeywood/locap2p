@@ -5,8 +5,8 @@ use locap2p_core::{
     Event, EventId, EventSet, NodeId,
     membership::{MembershipChange, MembershipView, PeerRecord, now_ms},
 };
-use locap2p_locality::LocalityScores;
 use locap2p_network::{Network, NetworkEvent, RequestId};
+use locap2p_scores::{PeerMetric, PeerScores};
 use tokio::time::{Interval, MissedTickBehavior, interval};
 use tracing::{debug, warn};
 
@@ -27,7 +27,7 @@ pub(crate) struct AntiEntropyEngine<S: PeerSelector> {
     pending: VecDeque<GossipEvent>,
     ticker: Interval,
     selector: S,
-    locality: LocalityScores,
+    scores: PeerScores,
 }
 
 impl<S: PeerSelector> AntiEntropyEngine<S> {
@@ -55,7 +55,7 @@ impl<S: PeerSelector> AntiEntropyEngine<S> {
             pending: VecDeque::new(),
             ticker,
             selector,
-            locality: LocalityScores::default(),
+            scores: PeerScores::default(),
         })
     }
 
@@ -74,7 +74,7 @@ impl<S: PeerSelector> AntiEntropyEngine<S> {
             operation,
             peers: &targets,
             fanout: self.config.fanout,
-            locality: &self.locality,
+            scores: &self.scores,
         });
         debug!(
             ?operation,
@@ -220,7 +220,7 @@ impl<S: PeerSelector> AntiEntropyEngine<S> {
                 }
                 MembershipChange::Left { peer_id } => {
                     self.candidates.remove(&peer_id);
-                    self.locality.remove(&peer_id);
+                    self.scores.remove_peer(&peer_id);
                     self.pending.push_back(GossipEvent::PeerLeft(peer_id));
                 }
                 MembershipChange::AddressesUpdated { peer_id, addresses } => {
@@ -291,8 +291,8 @@ impl<S: PeerSelector> AntiEntropyEngine<S> {
         count
     }
 
-    pub(crate) fn set_locality(&mut self, node_id: NodeId, score: f64) {
-        self.locality.set(node_id, score);
+    pub(crate) fn set_peer_score(&mut self, metric: PeerMetric, node_id: NodeId, score: f64) {
+        self.scores.set(metric, node_id, score);
     }
 
     pub(crate) async fn publish(&mut self, event: Event) -> Result<(), GossipError> {
@@ -432,17 +432,20 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn locality_is_stored_and_removed_when_peer_leaves() {
+    async fn scores_are_stored_and_removed_when_peer_leaves() {
         let mut gossip = gossip();
         let peer = NodeId::from("peer");
 
-        gossip.set_locality(peer.clone(), 0.9);
-        assert_eq!(gossip.locality.score(&peer), 0.9);
+        gossip.set_peer_score(PeerMetric::Locality, peer.clone(), 0.9);
+        gossip.set_peer_score(PeerMetric::Trust, peer.clone(), -0.4);
+        assert_eq!(gossip.scores.score(PeerMetric::Locality, &peer), 0.9);
+        assert_eq!(gossip.scores.score(PeerMetric::Trust, &peer), -0.4);
 
         gossip.apply_membership_changes(vec![MembershipChange::Left {
             peer_id: peer.clone(),
         }]);
 
-        assert_eq!(gossip.locality.score(&peer), 0.5);
+        assert_eq!(gossip.scores.score(PeerMetric::Locality, &peer), 0.5);
+        assert_eq!(gossip.scores.score(PeerMetric::Trust, &peer), 0.0);
     }
 }

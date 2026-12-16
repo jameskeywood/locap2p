@@ -18,6 +18,7 @@ pub enum ApplicationFrame {
     Configure { config: FrameworkConfig },
     Publish { payload: Value },
     Locality { node_id: NodeId, score: f64 },
+    Trust { node_id: NodeId, score: f64 },
 }
 
 /// Frames sent from the framework host to an application.
@@ -114,6 +115,21 @@ mod tests {
         let frame = ApplicationFrame::Locality {
             node_id: NodeId::from("peer"),
             score: 0.82,
+        };
+        let (mut writer, reader) = duplex(1024);
+
+        write_frame(&mut writer, &frame).await.unwrap();
+        let mut lines = BufReader::new(reader).lines();
+        let decoded: Option<ApplicationFrame> = read_frame(&mut lines).await.unwrap();
+
+        assert_eq!(decoded, Some(frame));
+    }
+
+    #[tokio::test]
+    async fn trust_frame_round_trips() {
+        let frame = ApplicationFrame::Trust {
+            node_id: NodeId::from("peer"),
+            score: -0.4,
         };
         let (mut writer, reader) = duplex(1024);
 

@@ -9,14 +9,14 @@ import com.locap2p.demo.model.player.Position;
 
 class LocalityScoreTest {
     @Test
-    void samePositionScoresOne() {
+    void testSamePositionScoresOne() {
         Position position = new Position(3, 4);
 
         assertEquals(1.0, LocalityScore.between(position, position));
     }
 
     @Test
-    void scoreDecreasesWithDistance() {
+    void testScoreDecreasesWithDistance() {
         Position origin = new Position(0, 0);
         double near = LocalityScore.between(origin, new Position(1, 0));
         double far = LocalityScore.between(origin, new Position(1_000, 0));
@@ -27,7 +27,7 @@ class LocalityScoreTest {
     }
 
     @Test
-    void scoreIsSymmetric() {
+    void testScoreIsSymmetric() {
         Position first = new Position(1, 2);
         Position second = new Position(5, 7);
 

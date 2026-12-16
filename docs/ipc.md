@@ -50,6 +50,7 @@ returned, or that peers have joined.
 | configure | config | Supply the application configuration; must be the first frame |
 | publish | payload | Ask the IPC host to create and publish an event |
 | locality | node_id, score | Supply a peer's locality score |
+| trust | node_id, score | Supply a peer's trust score |
 
 Configure frame:
 
@@ -71,8 +72,16 @@ author, sequence number, timestamp, and content-addressed identifier.
 {"type":"locality","node_id":"12D3KooW...","score":0.82}
 ```
 
-Applications should supply values in `[0, 1]`. The framework stores the score as
-supplied and does not validate or clamp it.
+Applications should supply locality values in `[0, 1]`. The framework stores
+the score as supplied and does not validate or clamp it.
+
+```json
+{"type":"trust","node_id":"12D3KooW...","score":-0.4}
+```
+
+Applications should supply trust values in `[-1, 1]`. The framework stores the
+score as supplied and does not validate or clamp it. Trust values are currently
+stored but do not affect gossip selection; see [trust.md](trust.md).
 
 ## Host to application
 

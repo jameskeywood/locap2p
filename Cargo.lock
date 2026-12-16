@@ -2149,8 +2149,8 @@ version = "0.1.0"
 dependencies = [
  "locap2p-config",
  "locap2p-core",
- "locap2p-locality",
  "locap2p-network",
+ "locap2p-scores",
  "serde",
  "serde_json",
  "tempfile",
@@ -2167,6 +2167,7 @@ dependencies = [
  "locap2p-core",
  "locap2p-gossip",
  "locap2p-network",
+ "locap2p-scores",
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",
@@ -2207,13 +2208,6 @@ dependencies = [
  "tokio",
  "tracing",
  "tracing-subscriber",
-]
-
-[[package]]
-name = "locap2p-locality"
-version = "0.1.0"
-dependencies = [
- "locap2p-core",
 ]
 
 [[package]]
@@ -2261,6 +2255,13 @@ dependencies = [
  "serde_json",
  "tokio",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "locap2p-scores"
+version = "0.1.0"
+dependencies = [
+ "locap2p-core",
 ]
 
 [[package]]

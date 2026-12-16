@@ -5,6 +5,7 @@ use std::future::Future;
 use locap2p_config::GossipConfig;
 use locap2p_core::{Event, NodeId};
 use locap2p_network::Network;
+use locap2p_scores::PeerMetric;
 
 mod anti_entropy;
 mod error;
@@ -26,8 +27,8 @@ pub trait Gossip: Send {
     /// Waits for the next gossip event.
     fn next_event(&mut self) -> impl Future<Output = Option<GossipEvent>> + Send;
 
-    /// Applies an application-provided locality score for a peer.
-    fn set_locality(&mut self, node_id: NodeId, score: f64);
+    /// Applies an application-provided score for a peer metric.
+    fn set_peer_score(&mut self, metric: PeerMetric, node_id: NodeId, score: f64);
 }
 
 /// Starts the locality-weighted gossip implementation.

@@ -12,8 +12,8 @@ locap2p-gossip = { path = "crates/locap2p-gossip" }
 locap2p-host = { path = "crates/locap2p-host" }
 locap2p-identity = { path = "crates/locap2p-identity" }
 locap2p-ipc = { path = "crates/locap2p-ipc" }
-locap2p-locality = { path = "crates/locap2p-locality" }
 locap2p-network = { path = "crates/locap2p-network" }
+locap2p-scores = { path = "crates/locap2p-scores" }
 
 anyhow = "1"
 blake3 = "1"

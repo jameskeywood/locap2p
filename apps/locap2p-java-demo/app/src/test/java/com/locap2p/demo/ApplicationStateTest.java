@@ -5,22 +5,24 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
 
 import com.locap2p.demo.locality.LocalityScore;
-import com.locap2p.demo.model.locality.LocalityEvent;
 import com.locap2p.demo.model.player.Player;
 import com.locap2p.demo.model.player.Position;
 import com.locap2p.demo.model.player.PositionEvent;
+import com.locap2p.demo.model.score.PeerScoreUpdate;
+import com.locap2p.demo.score.PeerMetric;
 
 class ApplicationStateTest {
     private static final String LOCAL_NODE = "local";
 
     @Test
-    void startsWithLocalPlayer() {
+    void testStartsWithLocalPlayer() {
         ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
 
         Player localPlayer = state.localPlayer();
@@ -31,7 +33,7 @@ class ApplicationStateTest {
     }
 
     @Test
-    void appliesNewerLocalEvents() {
+    void testAppliesNewerLocalEvents() {
         ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
 
         assertTrue(state.apply(
@@ -42,7 +44,7 @@ class ApplicationStateTest {
     }
 
     @Test
-    void tracksRemotePlayersIndependently() {
+    void testTracksRemotePlayersIndependently() {
         ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
 
         assertTrue(state.apply(
@@ -56,7 +58,7 @@ class ApplicationStateTest {
     }
 
     @Test
-    void peerPlayersExposeTheirOwnState() {
+    void testPeerPlayersExposeTheirOwnState() {
         ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
         state.apply(new PositionEvent("peer", new Position(3, 4), 7));
 
@@ -72,7 +74,7 @@ class ApplicationStateTest {
     }
 
     @Test
-    void peerPlayersAreOrderedByNodeId() {
+    void testPeerPlayersAreOrderedByNodeId() {
         ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
         state.apply(new PositionEvent("peer-b", new Position(0, 0), 1));
         state.apply(new PositionEvent("peer-a", new Position(0, 0), 1));
@@ -83,7 +85,7 @@ class ApplicationStateTest {
     }
 
     @Test
-    void joinedPeerPlayerWithoutPositionIsOnlyAMember() {
+    void testJoinedPeerPlayerWithoutPositionIsOnlyAMember() {
         ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
         state.peerPlayerJoined("peer");
 
@@ -93,7 +95,7 @@ class ApplicationStateTest {
     }
 
     @Test
-    void leavingPeerPlayerIsRemovedFromState() {
+    void testLeavingPeerPlayerIsRemovedFromState() {
         ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
         state.peerPlayerJoined("peer");
         state.apply(new PositionEvent("peer", new Position(1, 1), 1));
@@ -108,75 +110,163 @@ class ApplicationStateTest {
     }
 
     @Test
-    void tracksLocalityForKnownPeerPlayersOnly() {
+    void testTracksScoresForKnownPeerPlayersOnly() {
         ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
         state.peerPlayerJoined("unknown");
         state.apply(new PositionEvent("peer", new Position(2, 0), 1));
 
-        assertTrue(state.localityScore("unknown").isEmpty());
-        assertTrue(state.localityScore("peer").isPresent());
+        assertTrue(state.score(PeerMetric.LOCALITY, "unknown").isEmpty());
+        assertTrue(state.score(PeerMetric.TRUST, "unknown").isEmpty());
+        assertTrue(state.score(PeerMetric.LOCALITY, "peer").isPresent());
+        assertTrue(state.score(PeerMetric.TRUST, "peer").isPresent());
         assertEquals(
                 LocalityScore.between(new Position(0, 0), new Position(2, 0)),
-                state.localityScore("peer").orElseThrow());
+                state.score(PeerMetric.LOCALITY, "peer").orElseThrow());
+        assertEquals(
+                0.0,
+                state.score(PeerMetric.TRUST, "peer").orElseThrow());
     }
 
     @Test
-    void localPlayerMoveRecalculatesPeerPlayerLocality() {
+    void testLocalPlayerMoveRecalculatesPeerLocalityOnly() {
         ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
         state.apply(new PositionEvent("peer", new Position(2, 0), 1));
+        state.drainScoreUpdates();
 
         state.apply(new PositionEvent(LOCAL_NODE, new Position(1, 0), 1));
 
         assertEquals(
                 LocalityScore.between(new Position(1, 0), new Position(2, 0)),
-                state.localityScore("peer").orElseThrow());
+                state.score(PeerMetric.LOCALITY, "peer").orElseThrow());
+        assertEquals(
+                0.0,
+                state.score(PeerMetric.TRUST, "peer").orElseThrow());
+
+        List<PeerScoreUpdate> updates = state.drainScoreUpdates();
+        assertEquals(1, updates.size());
+        assertEquals(PeerMetric.LOCALITY, updates.get(0).metric());
+        assertEquals("peer", updates.get(0).peerId());
     }
 
     @Test
-    void leavingPeerPlayerRemovesLocality() {
+    void testPeerMoveUpdatesLocalityAndTrust() {
+        ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
+
+        state.apply(new PositionEvent("peer", new Position(2, 0), 1));
+
+        List<PeerScoreUpdate> updates = state.drainScoreUpdates();
+        assertEquals(2, updates.size());
+        assertEquals(
+                Set.of(PeerMetric.LOCALITY, PeerMetric.TRUST),
+                metrics(updates));
+    }
+
+    @Test
+    void testPeerMoveRewardsValidMovement() {
+        ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
+        state.apply(new PositionEvent("peer", new Position(0, 0), 1));
+
+        state.apply(new PositionEvent("peer", new Position(1, 0), 2));
+
+        assertEquals(
+                1.0 / 3.0,
+                state.score(PeerMetric.TRUST, "peer").orElseThrow(),
+                1e-9);
+    }
+
+    @Test
+    void testPeerMovePenalisesImpossibleMovement() {
+        ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
+        state.apply(new PositionEvent("peer", new Position(0, 0), 1));
+
+        state.apply(new PositionEvent("peer", new Position(2, 0), 2));
+
+        assertEquals(
+                -1.0 / 3.0,
+                state.score(PeerMetric.TRUST, "peer").orElseThrow(),
+                1e-9);
+    }
+
+    @Test
+    void testSequenceGapDoesNotPenaliseTrust() {
+        ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
+        state.apply(new PositionEvent("peer", new Position(0, 0), 1));
+
+        state.apply(new PositionEvent("peer", new Position(2, 0), 5));
+
+        assertEquals(
+                0.0,
+                state.score(PeerMetric.TRUST, "peer").orElseThrow(),
+                1e-9);
+    }
+
+    @Test
+    void testScoreSnapshotGroupsScoresByMetric() {
+        ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
+        state.apply(new PositionEvent("peer", new Position(2, 0), 1));
+
+        Map<PeerMetric, Map<String, Double>> snapshot = state.scoreSnapshot();
+
+        assertTrue(snapshot.get(PeerMetric.LOCALITY).containsKey("peer"));
+        assertEquals(0.0, snapshot.get(PeerMetric.TRUST).get("peer"));
+    }
+
+    @Test
+    void testLeavingPeerPlayerRemovesScores() {
         ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
         state.apply(new PositionEvent("peer", new Position(2, 0), 1));
 
         state.peerPlayerLeft("peer");
 
-        assertTrue(state.localityScore("peer").isEmpty());
+        assertTrue(state.score(PeerMetric.LOCALITY, "peer").isEmpty());
+        assertTrue(state.score(PeerMetric.TRUST, "peer").isEmpty());
     }
 
     @Test
-    void peerMoveQueuesLocalityUpdateOnce() {
+    void testPeerMoveQueuesScoreUpdateOnce() {
         ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
-
         state.apply(new PositionEvent("peer", new Position(2, 0), 1));
+        state.drainScoreUpdates();
 
-        List<LocalityEvent> updates = state.drainLocalityUpdates();
-        assertEquals(1, updates.size());
-        assertEquals("peer", updates.get(0).peerId());
-        assertTrue(state.drainLocalityUpdates().isEmpty());
+        state.apply(new PositionEvent("peer", new Position(2, 0), 2));
+
+        assertTrue(state.drainScoreUpdates().isEmpty());
     }
 
     @Test
-    void localMoveQueuesUpdatesForEveryPeerPlayer() {
+    void testLocalMoveQueuesLocalityUpdatesForEveryPeerPlayer() {
         ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
         state.apply(new PositionEvent("first", new Position(2, 0), 1));
         state.apply(new PositionEvent("second", new Position(4, 0), 1));
-        state.drainLocalityUpdates();
+        state.drainScoreUpdates();
 
         state.apply(new PositionEvent(LOCAL_NODE, new Position(1, 0), 1));
 
-        List<LocalityEvent> updates = state.drainLocalityUpdates();
+        List<PeerScoreUpdate> updates = state.drainScoreUpdates();
         assertEquals(2, updates.size());
-        assertEquals(Set.of("first", "second"), updates.stream()
-                .map(LocalityEvent::peerId)
-                .collect(Collectors.toSet()));
+        assertEquals(
+                Set.of("first", "second"),
+                updates.stream()
+                        .map(PeerScoreUpdate::peerId)
+                        .collect(Collectors.toSet()));
+        assertEquals(
+                Set.of(PeerMetric.LOCALITY),
+                metrics(updates));
     }
 
     @Test
-    void leavingPeerPlayerDropsPendingLocalityUpdate() {
+    void testLeavingPeerPlayerDropsPendingScoreUpdate() {
         ApplicationState state = new ApplicationState(LOCAL_NODE, new Position(0, 0));
         state.apply(new PositionEvent("peer", new Position(2, 0), 1));
 
         state.peerPlayerLeft("peer");
 
-        assertTrue(state.drainLocalityUpdates().isEmpty());
+        assertTrue(state.drainScoreUpdates().isEmpty());
+    }
+
+    private static Set<PeerMetric> metrics(List<PeerScoreUpdate> updates) {
+        return updates.stream()
+                .map(PeerScoreUpdate::metric)
+                .collect(Collectors.toSet());
     }
 }
